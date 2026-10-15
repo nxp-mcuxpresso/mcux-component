@@ -38,19 +38,27 @@
 #include "transport_interface.h"
 
 /* mbed TLS includes. */
+#include "mbedtls/version.h"
+
+#if defined(MBEDTLS_VERSION_NUMBER) && (MBEDTLS_VERSION_NUMBER >= 0x04000000)
+#include "psa/crypto.h"
+#else
 #include "mbedtls/ctr_drbg.h"
 #include "mbedtls/entropy.h"
+#endif
+
 #include "mbedtls/ssl.h"
 #include "mbedtls/threading.h"
 #include "mbedtls/x509.h"
 #include "mbedtls/pk.h"
-#include "mbedtls/version.h"
+
 #if defined(MBEDTLS_VERSION_NUMBER) && (MBEDTLS_VERSION_NUMBER < 0x03010000)
 #include "mbedtls/pk_internal.h"
 #include "mbedtls/net.h"
-#else
+#elif defined(MBEDTLS_VERSION_NUMBER) && (MBEDTLS_VERSION_NUMBER < 0x04000000)
 #include "pk_wrap.h"
 #endif
+
 #include "mbedtls/error.h"
 #include "lwip/sockets.h"
 
@@ -70,10 +78,13 @@ typedef struct SSLContext
     mbedtls_x509_crt rootCa;              /**< @brief Root CA certificate context. */
     mbedtls_x509_crt clientCert;          /**< @brief Client certificate context. */
     mbedtls_pk_context privKey;           /**< @brief Client private key context. */
+
+#if !defined(MBEDTLS_VERSION_NUMBER) || (MBEDTLS_VERSION_NUMBER < 0x04000000)
     mbedtls_pk_info_t privKeyInfo;        /**< @brief Client private key info. */
 
 	mbedtls_ctr_drbg_context drbgCtx;	  /**< @brief DRBG context. */
 	mbedtls_entropy_context entropyCtx;   /**< @brief Entropy context. */
+#endif
 } SSLContext_t;
 
 /* @brief Definition of the network context for the transport interface

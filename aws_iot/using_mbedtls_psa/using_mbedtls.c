@@ -72,6 +72,37 @@ typedef CK_ULONG          CK_RV;
 
 /*-----------------------------------------------------------*/
 
+#if defined(MBEDTLS_VERSION_NUMBER) && (MBEDTLS_VERSION_NUMBER >= 0x04000000)
+
+/**
+ * @brief Buffer used to store the mbedTLS error string.
+ */
+static char mbedTlsErrorBuffer[ 128 ];
+
+/**
+ * @brief Utility for converting an mbedTLS error code to string.
+ */
+static const char * mbedtlsErrorString( int mbedTlsCode )
+{
+    mbedtls_strerror( mbedTlsCode,
+                      mbedTlsErrorBuffer,
+                      sizeof( mbedTlsErrorBuffer ) );
+
+    return mbedTlsErrorBuffer;
+}
+
+/**
+ * @brief Mbed TLS 4.x no longer combines high- and low-level codes,
+ * so the full error string is reported once and the low-level part is empty.
+ */
+#define mbedtlsHighLevelCodeOrDefault( mbedTlsCode ) \
+    mbedtlsErrorString( mbedTlsCode )
+
+#define mbedtlsLowLevelCodeOrDefault( mbedTlsCode ) \
+    ""
+
+#else
+
 /**
  * @brief Represents string to be logged when mbedTLS returned error
  * does not contain a high-level code.
@@ -99,6 +130,8 @@ static const char * pNoLowLevelMbedTlsCodeStr = "<No-Low-Level-Code>";
 #define mbedtlsLowLevelCodeOrDefault( mbedTlsCode )       \
     ( mbedtls_low_level_strerr( mbedTlsCode ) != NULL ) ? \
     mbedtls_low_level_strerr( mbedTlsCode ) : pNoLowLevelMbedTlsCodeStr
+
+#endif
 
 /*-----------------------------------------------------------*/
 
@@ -213,13 +246,16 @@ static void sslContextInit( SSLContext_t * pSslContext )
     mbedtls_x509_crt_init( &( pSslContext->rootCa ) );
     mbedtls_x509_crt_init( &( pSslContext->clientCert ) );
     mbedtls_ssl_init( &( pSslContext->context ) );
+    mbedtls_pk_init( &( pSslContext->privKey ) );
 
+#if !defined(MBEDTLS_VERSION_NUMBER) || (MBEDTLS_VERSION_NUMBER < 0x04000000)
 	const char *pers = "tls_context";
 	mbedtls_ctr_drbg_init(&( pSslContext->drbgCtx ) ) ;
 	mbedtls_entropy_init(&( pSslContext->entropyCtx ) );
 	mbedtls_ctr_drbg_seed(&(pSslContext->drbgCtx),
 		mbedtls_entropy_func, &(pSslContext->entropyCtx),
 		(const unsigned char *)pers, strlen(pers));
+#endif
 }
 /*-----------------------------------------------------------*/
 
@@ -231,10 +267,11 @@ static void sslContextFree( SSLContext_t * pSslContext )
     mbedtls_x509_crt_free( &( pSslContext->rootCa ) );
     mbedtls_x509_crt_free( &( pSslContext->clientCert ) );
     mbedtls_ssl_config_free( &( pSslContext->config ) );
-
-	mbedtls_ctr_drbg_free(&( pSslContext->drbgCtx ) ) ;
-	mbedtls_pk_free(&( pSslContext->privKey));
+    mbedtls_pk_free(&( pSslContext->privKey));
+#if !defined(MBEDTLS_VERSION_NUMBER) || (MBEDTLS_VERSION_NUMBER < 0x04000000)
+    mbedtls_ctr_drbg_free(&( pSslContext->drbgCtx ) ) ;
     mbedtls_entropy_free(&( pSslContext->entropyCtx ) );
+#endif
 }
 /*-----------------------------------------------------------*/
 
@@ -260,8 +297,13 @@ static CK_RV initializeClientKeys( SSLContext_t * pxCtx,
                                    uint32_t keyId )
 {
     CK_RV xResult = CKR_OK;
-  	
-    xResult = mbedtls_pk_setup_opaque(&pxCtx->privKey, keyId);               
+
+#if defined(MBEDTLS_VERSION_NUMBER) && \
+    (MBEDTLS_VERSION_NUMBER >= 0x04000000)
+    xResult = mbedtls_pk_wrap_psa(&pxCtx->privKey, keyId);
+#else
+    xResult = mbedtls_pk_setup_opaque(&pxCtx->privKey, keyId);
+#endif
 
 	return xResult;
 }
@@ -282,6 +324,17 @@ static TlsTransportStatus_t tlsSetup( NetworkContext_t * pNetworkContext,
     configASSERT( pNetworkCredentials->pRootCa != NULL );
     configASSERT( pNetworkCredentials->keyId != 0 );
     configASSERT( pNetworkCredentials->certId != 0 );
+
+#if defined(MBEDTLS_VERSION_NUMBER) && (MBEDTLS_VERSION_NUMBER >= 0x04000000)
+    xResult = psa_crypto_init();
+
+    if( xResult != PSA_SUCCESS )
+    {
+        LogError( ( "Failed to initialize PSA Crypto." ) );
+
+        return TLS_TRANSPORT_INTERNAL_ERROR;
+    }
+#endif
 
     /* Initialize the mbed TLS context structures. */
     sslContextInit( &( pNetworkContext->sslContext ) );
@@ -318,12 +371,13 @@ static TlsTransportStatus_t tlsSetup( NetworkContext_t * pNetworkContext,
         /* Set SSL authmode and the RNG context. */
         mbedtls_ssl_conf_authmode( &( pNetworkContext->sslContext.config ),
                                    MBEDTLS_SSL_VERIFY_REQUIRED );
+#if !defined(MBEDTLS_VERSION_NUMBER) || (MBEDTLS_VERSION_NUMBER < 0x04000000)
 		mbedtls_ssl_conf_rng(&(pNetworkContext->sslContext.config),
 							 mbedtls_ctr_drbg_random,
 							 &(pNetworkContext->sslContext.drbgCtx));
+#endif //defined(MBEDTLS_VERSION_NUMBER) && (MBEDTLS_VERSION_NUMBER < 0x04000000)
         mbedtls_ssl_conf_cert_profile( &( pNetworkContext->sslContext.config ),
                                        &( pNetworkContext->sslContext.certProfile ) );
-
         /* Parse the server root CA certificate into the SSL context. */
         mbedtlsError = mbedtls_x509_crt_parse( &( pNetworkContext->sslContext.rootCa ),
                                                pNetworkCredentials->pRootCa,
@@ -468,26 +522,32 @@ static TlsTransportStatus_t tlsSetup( NetworkContext_t * pNetworkContext,
 
     static int allowed_ciphersuites_sha_384[] = {
         MBEDTLS_TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA384,
-        MBEDTLS_TLS_ECDH_ECDSA_WITH_AES_256_CBC_SHA384,
         MBEDTLS_TLS_ECDHE_RSA_WITH_AES_256_CBC_SHA384,
-        MBEDTLS_TLS_ECDH_RSA_WITH_AES_256_CBC_SHA384,
         MBEDTLS_TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,
-        MBEDTLS_TLS_ECDH_ECDSA_WITH_AES_256_GCM_SHA384,
         MBEDTLS_TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,
+#if defined(MBEDTLS_VERSION_NUMBER) && (MBEDTLS_VERSION_NUMBER < 0x04000000)
+        MBEDTLS_TLS_ECDH_ECDSA_WITH_AES_256_CBC_SHA384,
+        MBEDTLS_TLS_ECDH_RSA_WITH_AES_256_CBC_SHA384,
+        MBEDTLS_TLS_ECDH_ECDSA_WITH_AES_256_GCM_SHA384,
         MBEDTLS_TLS_ECDH_RSA_WITH_AES_256_GCM_SHA384,
+#endif //#if defined(MBEDTLS_VERSION_NUMBER) && (MBEDTLS_VERSION_NUMBER < 0x04000000)
         0
     };
+
     static int allowed_ciphersuites_sha_256[] = {
         MBEDTLS_TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA256,
-        MBEDTLS_TLS_ECDH_ECDSA_WITH_AES_128_CBC_SHA256,
         MBEDTLS_TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA256,
-        MBEDTLS_TLS_ECDH_RSA_WITH_AES_128_CBC_SHA256,
         MBEDTLS_TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,
-        MBEDTLS_TLS_ECDH_ECDSA_WITH_AES_128_GCM_SHA256,
         MBEDTLS_TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
+#if defined(MBEDTLS_VERSION_NUMBER) && (MBEDTLS_VERSION_NUMBER < 0x04000000)
+        MBEDTLS_TLS_ECDH_ECDSA_WITH_AES_128_CBC_SHA256,
+        MBEDTLS_TLS_ECDH_RSA_WITH_AES_128_CBC_SHA256,
+        MBEDTLS_TLS_ECDH_ECDSA_WITH_AES_128_GCM_SHA256,
         MBEDTLS_TLS_ECDH_RSA_WITH_AES_128_GCM_SHA256,
-		0
+#endif //#if defined(MBEDTLS_VERSION_NUMBER) && (MBEDTLS_VERSION_NUMBER < 0x04000000)
+        0
     };
+    
     switch (mbedtls_pk_get_bitlen(&pNetworkContext->sslContext.privKey))
     {
         case 256:
