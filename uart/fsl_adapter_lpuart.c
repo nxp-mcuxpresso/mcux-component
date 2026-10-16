@@ -1851,8 +1851,8 @@ void ADMA_UART3_INT_IRQHandler(void)
 #endif
 
 #if defined(HSP__LPUART_0)
-void HSP_LPUART0_IRQHandler(void);
-void HSP_LPUART0_IRQHandler(void)
+void HSP__LPUART_0_IRQHandler(void);
+void HSP__LPUART_0_IRQHandler(void)
 {
     HAL_UartInterruptHandle((uint8_t)LPUART_GetInstance(HSP__LPUART_0));
     SDK_ISR_EXIT_BARRIER;
@@ -1860,8 +1860,8 @@ void HSP_LPUART0_IRQHandler(void)
 #endif /* HSP__LPUART_0 */
 
 #if defined(HSP__LPUART_1)
-void HSP_LPUART1_IRQHandler(void);
-void HSP_LPUART1_IRQHandler(void)
+void HSP__LPUART_1_IRQHandler(void);
+void HSP__LPUART_1_IRQHandler(void)
 {
     HAL_UartInterruptHandle((uint8_t)LPUART_GetInstance(HSP__LPUART_1));
     SDK_ISR_EXIT_BARRIER;
@@ -1869,8 +1869,8 @@ void HSP_LPUART1_IRQHandler(void)
 #endif /* HSP__LPUART_1 */
 
 #if defined(HSP__LPUART_2)
-void HSP_LPUART2_IRQHandler(void);
-void HSP_LPUART2_IRQHandler(void)
+void HSP__LPUART_2_IRQHandler(void);
+void HSP__LPUART_2_IRQHandler(void)
 {
     HAL_UartInterruptHandle((uint8_t)LPUART_GetInstance(HSP__LPUART_2));
     SDK_ISR_EXIT_BARRIER;
@@ -1878,8 +1878,8 @@ void HSP_LPUART2_IRQHandler(void)
 #endif /* HSP__LPUART_2 */
 
 #if defined(HSP__LPUART_3)
-void HSP_LPUART3_IRQHandler(void);
-void HSP_LPUART3_IRQHandler(void)
+void HSP__LPUART_3_IRQHandler(void);
+void HSP__LPUART_3_IRQHandler(void)
 {
     HAL_UartInterruptHandle((uint8_t)LPUART_GetInstance(HSP__LPUART_3));
     SDK_ISR_EXIT_BARRIER;
@@ -1887,8 +1887,8 @@ void HSP_LPUART3_IRQHandler(void)
 #endif /* HSP__LPUART_3 */
 
 #if defined(HSP__LPUART_4)
-void HSP_LPUART4_IRQHandler(void);
-void HSP_LPUART4_IRQHandler(void)
+void HSP__LPUART_4_IRQHandler(void);
+void HSP__LPUART_4_IRQHandler(void)
 {
     HAL_UartInterruptHandle((uint8_t)LPUART_GetInstance(HSP__LPUART_4));
     SDK_ISR_EXIT_BARRIER;
@@ -1896,8 +1896,8 @@ void HSP_LPUART4_IRQHandler(void)
 #endif /* HSP__LPUART_4 */
 
 #if defined(HSP__LPUART_5)
-void HSP_LPUART5_IRQHandler(void);
-void HSP_LPUART5_IRQHandler(void)
+void HSP__LPUART_5_IRQHandler(void);
+void HSP__LPUART_5_IRQHandler(void)
 {
     HAL_UartInterruptHandle((uint8_t)LPUART_GetInstance(HSP__LPUART_5));
     SDK_ISR_EXIT_BARRIER;
@@ -1905,8 +1905,8 @@ void HSP_LPUART5_IRQHandler(void)
 #endif /* HSP__LPUART_5 */
 
 #if defined(WAKE__LPUART_0)
-void WAKE_LPUART0_IRQHandler(void);
-void WAKE_LPUART0_IRQHandler(void)
+void WAKE__LPUART_0_IRQHandler(void);
+void WAKE__LPUART_0_IRQHandler(void)
 {
     HAL_UartInterruptHandle((uint8_t)LPUART_GetInstance(WAKE__LPUART_0));
     SDK_ISR_EXIT_BARRIER;
@@ -1914,8 +1914,8 @@ void WAKE_LPUART0_IRQHandler(void)
 #endif /* WAKE__LPUART_0 */
 
 #if defined(WAKE__LPUART_1)
-void WAKE_LPUART1_IRQHandler(void);
-void WAKE_LPUART1_IRQHandler(void)
+void WAKE__LPUART_1_IRQHandler(void);
+void WAKE__LPUART_1_IRQHandler(void)
 {
     HAL_UartInterruptHandle((uint8_t)LPUART_GetInstance(WAKE__LPUART_1));
     SDK_ISR_EXIT_BARRIER;

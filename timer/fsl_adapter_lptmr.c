@@ -118,8 +118,8 @@ void LPTMR0_LPTMR1_IRQHandler(void)
 }
 
 #if defined(VBAT__LPTMR)
-void VBAT_LPTMR_IRQHandler(void);
-void VBAT_LPTMR_IRQHandler(void)
+void VBAT__LPTMR_IRQHandler(void);
+void VBAT__LPTMR_IRQHandler(void)
 {
     HAL_TIMER_INTERRUPT_HANDLE(VBAT__LPTMR);
     SDK_ISR_EXIT_BARRIER;
@@ -127,8 +127,8 @@ void VBAT_LPTMR_IRQHandler(void)
 #endif /* VBAT__LPTMR */
 
 #if defined(WAKE__LPTMR_0)
-void WAKE_LPTMR0_IRQHandler(void);
-void WAKE_LPTMR0_IRQHandler(void)
+void WAKE__LPTMR_0_IRQHandler(void);
+void WAKE__LPTMR_0_IRQHandler(void)
 {
     HAL_TIMER_INTERRUPT_HANDLE(WAKE__LPTMR_0);
     SDK_ISR_EXIT_BARRIER;
@@ -136,8 +136,8 @@ void WAKE_LPTMR0_IRQHandler(void)
 #endif /* WAKE__LPTMR_0 */
 
 #if defined(WAKE__LPTMR_1)
-void WAKE_LPTMR1_IRQHandler(void);
-void WAKE_LPTMR1_IRQHandler(void)
+void WAKE__LPTMR_1_IRQHandler(void);
+void WAKE__LPTMR_1_IRQHandler(void)
 {
     HAL_TIMER_INTERRUPT_HANDLE(WAKE__LPTMR_1);
     SDK_ISR_EXIT_BARRIER;

@@ -556,100 +556,100 @@ void GPIO3_IRQHandler(void)
 #endif
 
 #if defined(HSP__GPIO_0)
-void HSP_GPIO0_CH0_IRQHandler(void);
-void HSP_GPIO0_CH0_IRQHandler(void)
+void HSP__GPIO_0_CH0_IRQHandler(void);
+void HSP__GPIO_0_CH0_IRQHandler(void)
 {
     HAL_GPIO_INTERRUPT_HANDLE(HSP__GPIO_0);
     SDK_ISR_EXIT_BARRIER;
 }
-void HSP_GPIO0_CH1_IRQHandler(void);
-void HSP_GPIO0_CH1_IRQHandler(void)
+void HSP__GPIO_0_CH1_IRQHandler(void);
+void HSP__GPIO_0_CH1_IRQHandler(void)
 {
-    HSP_GPIO0_CH0_IRQHandler();
+    HSP__GPIO_0_CH0_IRQHandler();
 }
 #endif /* HSP__GPIO_0 */
 
 #if defined(HSP__GPIO_1)
-void HSP_GPIO1_CH0_IRQHandler(void);
-void HSP_GPIO1_CH0_IRQHandler(void)
+void HSP__GPIO_1_CH0_IRQHandler(void);
+void HSP__GPIO_1_CH0_IRQHandler(void)
 {
     HAL_GPIO_INTERRUPT_HANDLE(HSP__GPIO_1);
     SDK_ISR_EXIT_BARRIER;
 }
-void HSP_GPIO1_CH1_IRQHandler(void);
-void HSP_GPIO1_CH1_IRQHandler(void)
+void HSP__GPIO_1_CH1_IRQHandler(void);
+void HSP__GPIO_1_CH1_IRQHandler(void)
 {
-    HSP_GPIO1_CH0_IRQHandler();
+    HSP__GPIO_1_CH0_IRQHandler();
 }
 #endif /* HSP__GPIO_1 */
 
 #if defined(HSP__GPIO_2)
-void HSP_GPIO2_CH0_IRQHandler(void);
-void HSP_GPIO2_CH0_IRQHandler(void)
+void HSP__GPIO_2_CH0_IRQHandler(void);
+void HSP__GPIO_2_CH0_IRQHandler(void)
 {
     HAL_GPIO_INTERRUPT_HANDLE(HSP__GPIO_2);
     SDK_ISR_EXIT_BARRIER;
 }
-void HSP_GPIO2_CH1_IRQHandler(void);
-void HSP_GPIO2_CH1_IRQHandler(void)
+void HSP__GPIO_2_CH1_IRQHandler(void);
+void HSP__GPIO_2_CH1_IRQHandler(void)
 {
-    HSP_GPIO2_CH0_IRQHandler();
+    HSP__GPIO_2_CH0_IRQHandler();
 }
 #endif /* HSP__GPIO_2 */
 
 #if defined(HSP__GPIO_3)
-void HSP_GPIO3_CH0_IRQHandler(void);
-void HSP_GPIO3_CH0_IRQHandler(void)
+void HSP__GPIO_3_CH0_IRQHandler(void);
+void HSP__GPIO_3_CH0_IRQHandler(void)
 {
     HAL_GPIO_INTERRUPT_HANDLE(HSP__GPIO_3);
     SDK_ISR_EXIT_BARRIER;
 }
-void HSP_GPIO3_CH1_IRQHandler(void);
-void HSP_GPIO3_CH1_IRQHandler(void)
+void HSP__GPIO_3_CH1_IRQHandler(void);
+void HSP__GPIO_3_CH1_IRQHandler(void)
 {
-    HSP_GPIO3_CH0_IRQHandler();
+    HSP__GPIO_3_CH0_IRQHandler();
 }
 #endif /* HSP__GPIO_3 */
 
 #if defined(HSP__GPIO_4)
-void HSP_GPIO4_CH0_IRQHandler(void);
-void HSP_GPIO4_CH0_IRQHandler(void)
+void HSP__GPIO_4_CH0_IRQHandler(void);
+void HSP__GPIO_4_CH0_IRQHandler(void)
 {
     HAL_GPIO_INTERRUPT_HANDLE(HSP__GPIO_4);
     SDK_ISR_EXIT_BARRIER;
 }
-void HSP_GPIO4_CH1_IRQHandler(void);
-void HSP_GPIO4_CH1_IRQHandler(void)
+void HSP__GPIO_4_CH1_IRQHandler(void);
+void HSP__GPIO_4_CH1_IRQHandler(void)
 {
-    HSP_GPIO4_CH0_IRQHandler();
+    HSP__GPIO_4_CH0_IRQHandler();
 }
 #endif /* HSP__GPIO_4 */
 
 #if defined(VBAT__GPIO)
-void VBAT_GPIO_CH0_IRQHandler(void);
-void VBAT_GPIO_CH0_IRQHandler(void)
+void VBAT__GPIO_CH0_IRQHandler(void);
+void VBAT__GPIO_CH0_IRQHandler(void)
 {
     HAL_GPIO_INTERRUPT_HANDLE(VBAT__GPIO);
     SDK_ISR_EXIT_BARRIER;
 }
-void VBAT_GPIO_CH1_IRQHandler(void);
-void VBAT_GPIO_CH1_IRQHandler(void)
+void VBAT__GPIO_CH1_IRQHandler(void);
+void VBAT__GPIO_CH1_IRQHandler(void)
 {
-    VBAT_GPIO_CH0_IRQHandler();
+    VBAT__GPIO_CH0_IRQHandler();
 }
 #endif /* VBAT__GPIO */
 
 #if defined(WAKE__GPIO)
-void WAKE_GPIO_CH0_IRQHandler(void);
-void WAKE_GPIO_CH0_IRQHandler(void)
+void WAKE__GPIO_CH0_IRQHandler(void);
+void WAKE__GPIO_CH0_IRQHandler(void)
 {
     HAL_GPIO_INTERRUPT_HANDLE(WAKE__GPIO);
     SDK_ISR_EXIT_BARRIER;
 }
-void WAKE_GPIO_CH1_IRQHandler(void);
-void WAKE_GPIO_CH1_IRQHandler(void)
+void WAKE__GPIO_CH1_IRQHandler(void);
+void WAKE__GPIO_CH1_IRQHandler(void)
 {
-    WAKE_GPIO_CH0_IRQHandler();
+    WAKE__GPIO_CH0_IRQHandler();
 }
 #endif /* WAKE__GPIO */
 

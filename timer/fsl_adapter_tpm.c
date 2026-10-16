@@ -167,77 +167,77 @@ void TPM8_IRQHandler(void)
 }
 #endif
 
-#if defined(HSP__TPM_0)
-void HSP_QTPM0_IRQHandler(void);
-void HSP_QTPM0_IRQHandler(void)
+#if defined(HSP__QTPM_0)
+void HSP__QTPM_0_IRQHandler(void);
+void HSP__QTPM_0_IRQHandler(void)
 {
-    HAL_TimerInterruptHandle((uint8_t)TPM_GetInstance(HSP__TPM_0));
+    HAL_TimerInterruptHandle((uint8_t)TPM_GetInstance(HSP__QTPM_0));
     SDK_ISR_EXIT_BARRIER;
 }
-#endif /* HSP__TPM_0 */
+#endif /* HSP__QTPM_0 */
 
-#if defined(HSP__TPM_1)
-void HSP_QTPM1_IRQHandler(void);
-void HSP_QTPM1_IRQHandler(void)
+#if defined(HSP__QTPM_1)
+void HSP__QTPM_1_IRQHandler(void);
+void HSP__QTPM_1_IRQHandler(void)
 {
-    HAL_TimerInterruptHandle((uint8_t)TPM_GetInstance(HSP__TPM_1));
+    HAL_TimerInterruptHandle((uint8_t)TPM_GetInstance(HSP__QTPM_1));
     SDK_ISR_EXIT_BARRIER;
 }
-#endif /* HSP__TPM_1 */
+#endif /* HSP__QTPM_1 */
 
-#if defined(HSP__TPM_2)
-void HSP_QTPM2_IRQHandler(void);
-void HSP_QTPM2_IRQHandler(void)
+#if defined(HSP__QTPM_2)
+void HSP__QTPM_2_IRQHandler(void);
+void HSP__QTPM_2_IRQHandler(void)
 {
-    HAL_TimerInterruptHandle((uint8_t)TPM_GetInstance(HSP__TPM_2));
+    HAL_TimerInterruptHandle((uint8_t)TPM_GetInstance(HSP__QTPM_2));
     SDK_ISR_EXIT_BARRIER;
 }
-#endif /* HSP__TPM_2 */
+#endif /* HSP__QTPM_2 */
 
-#if defined(HSP__TPM_3)
-void HSP_QTPM3_IRQHandler(void);
-void HSP_QTPM3_IRQHandler(void)
+#if defined(HSP__QTPM_3)
+void HSP__QTPM_3_IRQHandler(void);
+void HSP__QTPM_3_IRQHandler(void)
 {
-    HAL_TimerInterruptHandle((uint8_t)TPM_GetInstance(HSP__TPM_3));
+    HAL_TimerInterruptHandle((uint8_t)TPM_GetInstance(HSP__QTPM_3));
     SDK_ISR_EXIT_BARRIER;
 }
-#endif /* HSP__TPM_3 */
+#endif /* HSP__QTPM_3 */
 
-#if defined(WAKE__TPM_0)
-void WAKE_QTPM0_IRQHandler(void);
-void WAKE_QTPM0_IRQHandler(void)
+#if defined(WAKE__QTPM_0)
+void WAKE__QTPM_0_IRQHandler(void);
+void WAKE__QTPM_0_IRQHandler(void)
 {
-    HAL_TimerInterruptHandle((uint8_t)TPM_GetInstance(WAKE__TPM_0));
+    HAL_TimerInterruptHandle((uint8_t)TPM_GetInstance(WAKE__QTPM_0));
     SDK_ISR_EXIT_BARRIER;
 }
-#endif /* WAKE__TPM_0 */
+#endif /* WAKE__QTPM_0 */
 
-#if defined(WAKE__TPM_1)
-void WAKE_QTPM1_IRQHandler(void);
-void WAKE_QTPM1_IRQHandler(void)
+#if defined(WAKE__QTPM_1)
+void WAKE__QTPM_1_IRQHandler(void);
+void WAKE__QTPM_1_IRQHandler(void)
 {
-    HAL_TimerInterruptHandle((uint8_t)TPM_GetInstance(WAKE__TPM_1));
+    HAL_TimerInterruptHandle((uint8_t)TPM_GetInstance(WAKE__QTPM_1));
     SDK_ISR_EXIT_BARRIER;
 }
-#endif /* WAKE__TPM_1 */
+#endif /* WAKE__QTPM_1 */
 
-#if defined(WAKE__TPM_2)
-void WAKE_QTPM2_IRQHandler(void);
-void WAKE_QTPM2_IRQHandler(void)
+#if defined(WAKE__QTPM_2)
+void WAKE__QTPM_2_IRQHandler(void);
+void WAKE__QTPM_2_IRQHandler(void)
 {
-    HAL_TimerInterruptHandle((uint8_t)TPM_GetInstance(WAKE__TPM_2));
+    HAL_TimerInterruptHandle((uint8_t)TPM_GetInstance(WAKE__QTPM_2));
     SDK_ISR_EXIT_BARRIER;
 }
-#endif /* WAKE__TPM_2 */
+#endif /* WAKE__QTPM_2 */
 
-#if defined(WAKE__TPM_3)
-void WAKE_QTPM3_IRQHandler(void);
-void WAKE_QTPM3_IRQHandler(void)
+#if defined(WAKE__QTPM_3)
+void WAKE__QTPM_3_IRQHandler(void);
+void WAKE__QTPM_3_IRQHandler(void)
 {
-    HAL_TimerInterruptHandle((uint8_t)TPM_GetInstance(WAKE__TPM_3));
+    HAL_TimerInterruptHandle((uint8_t)TPM_GetInstance(WAKE__QTPM_3));
     SDK_ISR_EXIT_BARRIER;
 }
-#endif /* WAKE__TPM_3 */
+#endif /* WAKE__QTPM_3 */
 
 /************************************************************************************
 *************************************************************************************

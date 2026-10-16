@@ -78,8 +78,8 @@ void LPIT1_IRQHandler(void)
 #endif
 
 #if defined(HSP__LPIT_0)
-void HSP_LPIT0_IRQHandler(void);
-void HSP_LPIT0_IRQHandler(void)
+void HSP__LPIT_0_IRQHandler(void);
+void HSP__LPIT_0_IRQHandler(void)
 {
     HAL_TIMER_LPIT_INTERRUPT_HANDLE(HSP__LPIT_0);
     SDK_ISR_EXIT_BARRIER;
@@ -87,8 +87,8 @@ void HSP_LPIT0_IRQHandler(void)
 #endif /* HSP__LPIT_0 */
 
 #if defined(HSP__LPIT_1)
-void HSP_LPIT1_IRQHandler(void);
-void HSP_LPIT1_IRQHandler(void)
+void HSP__LPIT_1_IRQHandler(void);
+void HSP__LPIT_1_IRQHandler(void)
 {
     HAL_TIMER_LPIT_INTERRUPT_HANDLE(HSP__LPIT_1);
     SDK_ISR_EXIT_BARRIER;

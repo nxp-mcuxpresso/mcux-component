@@ -180,8 +180,8 @@ void SAI4_RX_IRQHandler(void)
 
 /* IRQHandler for AUDIO__SAI_0 */
 #if defined(AUDIO__SAI_0)
-void AUDIO_SAI0_IRQHandler(void);
-void AUDIO_SAI0_IRQHandler(void)
+void AUDIO__SAI_0_IRQHandler(void);
+void AUDIO__SAI_0_IRQHandler(void)
 {
     HAL_AudioFifoErrorIsr(AUDIO__SAI_0);
 }
@@ -189,8 +189,8 @@ void AUDIO_SAI0_IRQHandler(void)
 
 /* IRQHandler for AUDIO__SAI_1 */
 #if defined(AUDIO__SAI_1)
-void AUDIO_SAI1_IRQHandler(void);
-void AUDIO_SAI1_IRQHandler(void)
+void AUDIO__SAI_1_IRQHandler(void);
+void AUDIO__SAI_1_IRQHandler(void)
 {
     HAL_AudioFifoErrorIsr(AUDIO__SAI_1);
 }
@@ -198,8 +198,8 @@ void AUDIO_SAI1_IRQHandler(void)
 
 /* IRQHandler for AUDIO__SAI_2 */
 #if defined(AUDIO__SAI_2)
-void AUDIO_SAI2_IRQHandler(void);
-void AUDIO_SAI2_IRQHandler(void)
+void AUDIO__SAI_2_IRQHandler(void);
+void AUDIO__SAI_2_IRQHandler(void)
 {
     HAL_AudioFifoErrorIsr(AUDIO__SAI_2);
 }
