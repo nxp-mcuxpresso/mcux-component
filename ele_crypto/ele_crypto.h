@@ -19,10 +19,13 @@
  *******************************************************************************/
 /*! @name Version */
 /*! @{ */
-/*! @brief Defines ELE Crypto version 2.11.0.
+/*! @brief Defines ELE Crypto version 2.12.0.
  *
  * Change log:
  *
+ * - Version 2.12.0
+ *   - Add AEAD multipart for ELE S100
+ * 
  * - Version 2.11.1
  *   - Fix ELE_Ecdh() for ELE S100 (i.MX RT2660): adopt Key agreement (0x4D)
  *     indirect argument-structure protocol (Table 247-250); S400 (RT1180)
@@ -94,7 +97,7 @@
  * - Version 2.0.0
  *   - initial version
  */
-#define FSL_ELE_CRYPTO_VERSION (MAKE_VERSION(2, 11, 0))
+#define FSL_ELE_CRYPTO_VERSION (MAKE_VERSION(2, 12, 0))
 /*! @} */
 
 enum
@@ -248,6 +251,9 @@ typedef enum _key_type_t
     kKeyType_ECC_KEY_PAIR_SECP_R1_NIST =
         0x7112u,                     /*!< Generate signature, Key exchange, TLS 1.2 key derivation and agreement */
     kKeyType_RSA_KEY_PAIR = 0x7001u, /*!< Generate signature, Verify signature */
+#if defined(FSL_FEATURE_ELE_IS_S100) && (FSL_FEATURE_ELE_IS_S100 > 0)
+    kKeyType_CHACHA20_POLY1305 = 0x2004u, /*!< Authenticated encryption (ChaCha20-Poly1305), 256-bit only */
+#endif /* FSL_FEATURE_ELE_IS_S100 */
 } key_type_t;
 
 /*! @brief Key Lifetime */
@@ -332,6 +338,9 @@ typedef enum _key_permitted_alg_t
     kPermitted_All_AEAD                    = 0x8550FF00u, /*!< Only available at key creation (CCM, GCM) */
     kPermitted_KEK_CCM                     = 0x85500100u, /*!< Import */
     kPermitted_KEK_GCM                     = 0x85500200u, /*!< Import */
+#if defined(FSL_FEATURE_ELE_IS_S100) && (FSL_FEATURE_ELE_IS_S100 > 0)
+    kPermitted_CHACHA20_POLY1305 = 0x05100500u, /*!< AEAD ChaCha20-Poly1305 (tag fixed to 16 bytes) */
+#endif /* FSL_FEATURE_ELE_IS_S100 */
     kPermitted_RSA_PKCS1_V1_5_SHA1         = 0x06000205u,
     kPermitted_RSA_PKCS1_V1_5_SHA224       = 0x06000208u,
     kPermitted_RSA_PKCS1_V1_5_SHA256       = 0x06000209u,
@@ -1374,6 +1383,191 @@ status_t ELE_Aead(S3MU_Type *mu,
                   uint32_t aad,
                   size_t aad_size,
                   iv_generation_t iv_gen_flags);
+
+/*!
+ * @brief ELE AEAD multipart context handle (S100 only).
+ *
+ *   - Opaque key: the context is held INSIDE EdgeLock Secure Enclave and
+ *     is tied to the Cipher service handle (ELE_OpenCipherService()). Only
+ *     one multipart operation may be ongoing per Cipher handle at a time;
+ *     ctxBuffer/ctxBufferSize are unused and must be left NULL/0.
+ *   - Plaintext key: the context buffer MUST be allocated by the caller.
+ *     Call ELE_AeadGetCtxSize() first to learn the required size, allocate
+ *     a buffer of at least that size, and pass it via ctxBuffer/
+ *     ctxBufferSize to ELE_AeadInit(). The firmware writes/reads its
+ *     internal state into/from this buffer on every multipart call.
+ *
+ */
+typedef struct _ele_aead_multipart_ctx_t
+{
+    uint32_t cipherHandleID; /*!< Cipher service handle (opaque key path). Ignored for plaintext key. */
+    key_permitted_alg_t alg; /*!< AEAD algorithm (e.g. kPermitted_GCM / kPermitted_CCM) */
+    cipher_mode_t mode;      /*!< kHSM_Encrypt or kHSM_Decrypt - fixed for the lifetime of the context */
+    bool plaintextKey;       /*!< true: plaintext key path (caller-owned context buffer required) */
+    uint32_t ctxBuffer;      /*!< Plaintext key only: address of the caller-allocated context buffer */
+    uint16_t ctxBufferSize;  /*!< Plaintext key only: size in bytes of ctxBuffer (>= ELE_AeadGetCtxSize() result) */
+    uint32_t aadSize;        /*!< CCM and ChaCha20-Poly1305: total AAD size in bytes, set before ELE_AeadInit() */
+    uint32_t inputSize;      /*!< CCM and ChaCha20-Poly1305: total payload size in bytes, set before ELE_AeadInit() */
+} ele_aead_multipart_ctx_t;
+
+/*!
+ * @brief ELE AEAD multipart - get required context size (S100 only, plaintext key)
+ *
+ * Get context buffer size (in bytes) required by a plaintext-key
+ * multipart AEAD operation of the given algorithm, using the
+ * AEAD command's Multipart GET CTX SIZE command. Not needed for the
+ * opaque-key path, where EdgeLock Secure Enclave owns the context
+ * internally.
+ *
+ * @param mu MU peripheral base address
+ * @param alg AEAD algorithm (see key_permitted_alg_t)
+ * @param ctxSize [out] context size in bytes reported by the firmware
+ *
+ * @return Status kStatus_Success if success, kStatus_Fail if fail
+ */
+status_t ELE_AeadGetCtxSize(S3MU_Type *mu, key_permitted_alg_t alg, uint16_t *ctxSize);
+
+/*!
+ * @brief ELE AEAD multipart - initialize context (S100 only)
+ *
+ * Initializes a multipart AEAD operation. Must be called exactly
+ * once per context, before any ELE_AeadUpdateAad() / ELE_AeadUpdate()
+ * call. No input/output data is processed at this step.
+ *
+ * @param mu MU peripheral base address
+ * @param ctx multipart context
+ * @param keyIdOrAddr opaque key: key ID from ELE_GenerateKey();
+ *                    plaintext key: address of the plaintext key buffer
+ * @param keySize key size in bytes (plaintext key only; ignored for opaque key)
+ * @param keyType key type attribute (plaintext key only; ignored for opaque key)
+ * @param iv pointer to IV/nonce buffer, or 0 if ELE must generate it
+ * For CCM and ChaCha20-Poly1305, ctx->aadSize and ctx->inputSize must hold the
+ * exact totals that will be fed by later update calls (for ChaCha20-Poly1305 the
+ * firmware otherwise leaves the AAD and lengths out of the tag). They are ignored for GCM.
+ * The tag size is fixed to 16 bytes by the firmware.
+ *
+ * @param ivSize IV size in bytes (0, 4 or 12 for GCM; 12 for CCM and ChaCha20-Poly1305)
+ * @param ivGenFlags IV generation mode (kHSM_IV_User / kHSM_Generate_Full_IV / kHSM_Use_Counter_IV_generation)
+ *
+ * @return Status kStatus_Success if success, kStatus_Fail if fail
+ */
+status_t ELE_AeadInit(S3MU_Type *mu,
+                      ele_aead_multipart_ctx_t *ctx,
+                      uint32_t keyIdOrAddr,
+                      uint16_t keySize,
+                      uint16_t keyType,
+                      uint32_t iv,
+                      uint16_t ivSize,
+                      iv_generation_t ivGenFlags);
+
+/*!
+ * @brief ELE AEAD multipart - feed additional authenticated data (S100 only)
+ *
+ * Processes AAD. May be called multiple times, but only
+ * after ELE_AeadInit() and before ELE_AeadUpdate() / finalize.
+ * Produces no output.
+ *
+ * @param mu MU peripheral base address
+ * @param ctx multipart context previously initialized by ELE_AeadInit()
+ * @param aad pointer to AAD buffer
+ * @param aadSize AAD size in bytes
+ *
+ * @return Status kStatus_Success if success, kStatus_Fail if fail
+ */
+status_t ELE_AeadUpdateAad(S3MU_Type *mu, ele_aead_multipart_ctx_t *ctx, uint32_t aad, size_t aadSize);
+
+/*!
+ * @brief ELE AEAD multipart - feed plaintext/ciphertext data (S100 only)
+ *
+ * Processes input data. May be called multiple times,
+ * including with a zero byte size (no-op). Output may be
+ * produced at this step but is not guaranteed valid until
+ * ELE_AeadFinish()/ELE_AeadFinishVerify() succeeds.
+ *
+ * @param mu MU peripheral base address
+ * @param ctx multipart context previously initialized by ELE_AeadInit()
+ * @param input pointer to input data (plaintext for encrypt, ciphertext for decrypt)
+ * @param inputSize input size in bytes
+ * @param output pointer to output buffer (ciphertext for encrypt, plaintext for decrypt)
+ * @param outputSize capacity of the output buffer in bytes
+ * @param outLen [out] number of bytes actually written to output by this call
+ *
+ * @return Status kStatus_Success if success, kStatus_Fail if fail
+ */
+status_t ELE_AeadUpdate(S3MU_Type *mu,
+                       ele_aead_multipart_ctx_t *ctx,
+                       uint32_t input,
+                       size_t inputSize,
+                       uint32_t output,
+                       size_t outputSize,
+                       uint32_t *outLen);
+
+/*!
+ * @brief ELE AEAD multipart - finalize encrypt operation (S100 only)
+ *
+ * Finalizes an ENCRYPT multipart operation:
+ * completes encryption and writes the generated authentication tag to the
+ * tag buffer. Must be called exactly once per context; no input data may be
+ * supplied. The context is cleared by the firmware after this call and
+ * cannot be reused.
+ *
+ * @param mu MU peripheral base address
+ * @param ctx multipart context previously initialized by ELE_AeadInit() with mode == kHSM_Encrypt
+ * @param output pointer to output buffer (final ciphertext bytes, if any)
+ * @param outputSize capacity of the output buffer in bytes
+ * @param outLen [out] number of bytes actually written to output by this call
+ * @param tag pointer to tag output buffer (must be at least 16 bytes)
+ * @param tagSize size of the tag buffer in bytes (must be >= 16)
+ *
+ * @return Status kStatus_Success if success, kStatus_Fail if fail
+ */
+status_t ELE_AeadFinish(S3MU_Type *mu,
+                       ele_aead_multipart_ctx_t *ctx,
+                       uint32_t output,
+                       size_t outputSize,
+                       uint32_t *outLen,
+                       uint32_t tag,
+                       uint16_t tagSize);
+
+/*!
+ * @brief ELE AEAD multipart - finalize decrypt operation with tag verification (S100 only)
+ *
+ *
+ * @param mu MU peripheral base address
+ * @param ctx multipart context previously initialized by ELE_AeadInit() with mode == kHSM_Decrypt
+ * @param output pointer to output buffer (final plaintext bytes, if any)
+ * @param outputSize capacity of the output buffer in bytes
+ * @param outLen [out] number of bytes actually written to output by this call
+ * @param tag pointer to the tag to verify (must be at least 16 bytes)
+ * @param tagSize size of the tag buffer in bytes (must be >= 16)
+ * @param verifyOk [out] true if the tag verified successfully, false otherwise
+ *
+ * @return Status kStatus_Success if the command itself executed successfully
+ *         (check verifyOk separately for the actual tag-verification result),
+ *         kStatus_Fail if the command failed to execute
+ */
+status_t ELE_AeadFinishVerify(S3MU_Type *mu,
+                              ele_aead_multipart_ctx_t *ctx,
+                              uint32_t output,
+                              size_t outputSize,
+                              uint32_t *outLen,
+                              uint32_t tag,
+                              uint16_t tagSize,
+                              bool *verifyOk);
+
+/*!
+ * @brief ELE AEAD multipart - abort operation (S100 only)
+ *
+ * Aborts an in-progress multipart AEAD operation
+ * and clears the context. May be called at any point after ELE_AeadInit();
+ * the context cannot be reused afterwards.
+ *
+ * @param mu MU peripheral base address
+ * @param ctx multipart context previously initialized by ELE_AeadInit()
+ *
+ * @return Status kStatus_Success if success, kStatus_Fail if fail
+ */
+status_t ELE_AeadAbort(S3MU_Type *mu, ele_aead_multipart_ctx_t *ctx);
 
 /*!
  * @brief Open ELE MAC Service

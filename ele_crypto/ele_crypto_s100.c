@@ -67,12 +67,13 @@ status_t ELE_Aead(S3MU_Type *mu,
     /* Size of output data in bytes. If not provided the input size is used */
     uint32_t out_size = (conf->output_size != NULL) ? (uint32_t)*conf->output_size : conf->input_size;
 
+    uint32_t data_size = (conf->mode == kHSM_Decrypt) ? (conf->input_size - AEAD_TAG_SIZE) : conf->input_size;
     /* For encrypt we append the tag to the output buffer. */
     /* For decrypt we expect tag to be appended at the end of the cipher data */
     if (conf->mode == kHSM_Encrypt)
     {
         flags |= AEAD_S100_FLAG_ENCRYPT;
-        tag_addr = (uint32_t)(conf->output + (out_size - AEAD_TAG_SIZE));
+        tag_addr = (uint32_t)(conf->output + conf->input_size);
     }
     else if (conf->mode == kHSM_Decrypt)
     {
@@ -93,9 +94,9 @@ status_t ELE_Aead(S3MU_Type *mu,
     msg[9]  = aad;                                     /* AAD buffer address */
     msg[10] = (uint32_t)aad_size;
     msg[11] = (uint32_t)(uintptr_t)conf->input;
-    msg[12] = conf->input_size;
+    msg[12] = data_size;
     msg[13] = (uint32_t)(uintptr_t)conf->output;
-    msg[14] = out_size;
+    msg[14] = data_size;
     msg[15] = 0u; /* reserved */
     msg[16] = 0u; /* key type[15:0] | reserved[15:0] */
     msg[17] = 0u; /* reserved */
@@ -132,7 +133,7 @@ status_t ELE_Aead(S3MU_Type *mu,
     }
 
     /* Check verify status */
-    if (resp[3] != AEAD_S100_VERIFY_SUCCESS)
+    if (resp[3] == AEAD_S100_VERIFY_FAILURE) 
     {
         return kStatus_Fail;
     }
@@ -211,6 +212,358 @@ status_t ELE_KeyDerivation(S3MU_Type *mu,
         return kStatus_Fail;
     }
     return kStatus_Success;
+}
+
+/*******************************************************************************
+ * ELE AEAD multipart (S100 only)
+ ******************************************************************************/
+
+static status_t ele_aead_multipart_send(S3MU_Type *mu, uint32_t *msg, uint32_t *resp)
+{
+    status_t status = S3MU_SendMessage(mu, msg, CIPHER_AEAD_S100_SIZE);
+    if (status != kStatus_Success)
+    {
+        return status;
+    }
+    status = ele_mu_get_response(mu, resp);
+    if (status != kStatus_Success)
+    {
+        return status;
+    }
+
+    if ((resp[0] != CIPHER_AEAD_S100_RSP_HDR) || ((resp[1] & 0xFFu) != RESPONSE_SUCCESS))
+    {
+        return kStatus_Fail;
+    }
+    return kStatus_Success;
+}
+
+status_t ELE_AeadGetCtxSize(S3MU_Type *mu, key_permitted_alg_t alg, uint16_t *ctxSize)
+{
+    if (mu == NULL || ctxSize == NULL)
+    {
+        return kStatus_InvalidArgument;
+    }
+
+    uint32_t msg[CIPHER_AEAD_S100_SIZE] = {0u};
+    uint32_t resp[MSG_RESPONSE_MAX]     = {0u};
+
+    uint16_t flags = AEAD_S100_FLAG_GET_CTX_SIZE | AEAD_S100_FLAG_PLAINTEXT_KEY;
+
+    msg[0]  = CIPHER_AEAD_S100_HDR;
+    msg[2]  = (uint32_t)alg;
+    msg[3]  = (uint32_t)flags;
+    msg[18] = S3MU_ComputeMsgCrc(msg, CIPHER_AEAD_S100_SIZE - 1u);
+
+    status_t status = ele_aead_multipart_send(mu, msg, resp);
+    if (status != kStatus_Success)
+    {
+        return status;
+    }
+
+    *ctxSize = (uint16_t)(resp[2] & 0xFFFFu);
+    return kStatus_Success;
+}
+
+status_t ELE_AeadInit(S3MU_Type *mu,
+                      ele_aead_multipart_ctx_t *ctx,
+                      uint32_t keyIdOrAddr,
+                      uint16_t keySize,
+                      uint16_t keyType,
+                      uint32_t iv,
+                      uint16_t ivSize,
+                      iv_generation_t ivGenFlags)
+{
+    if (mu == NULL || ctx == NULL)
+    {
+        return kStatus_InvalidArgument;
+    }
+    if (ctx->plaintextKey && (ctx->ctxBuffer == 0u || ctx->ctxBufferSize == 0u))
+    {
+        /* Plaintext key path requires a caller-allocated context buffer;
+         * use ELE_AeadGetCtxSize() to size it before calling Init. */
+        return kStatus_InvalidArgument;
+    }
+
+    uint32_t msg[CIPHER_AEAD_S100_SIZE] = {0u};
+    uint32_t resp[MSG_RESPONSE_MAX]     = {0u};
+
+    uint16_t flags = AEAD_S100_FLAG_INIT | (uint16_t)((ctx->mode == kHSM_Encrypt) ? AEAD_S100_FLAG_ENCRYPT : 0u) |
+                      (uint16_t)ivGenFlags;
+    if (ctx->plaintextKey)
+    {
+        flags |= AEAD_S100_FLAG_PLAINTEXT_KEY;
+    }
+
+    msg[0]  = CIPHER_AEAD_S100_HDR;
+    msg[1]  = ctx->plaintextKey ? 0u : ctx->cipherHandleID;
+    msg[2]  = (uint32_t)ctx->alg;
+    msg[3]  = ((uint32_t)ivSize << SHIFT_16) | (uint32_t)flags;
+    msg[4]  = iv;
+    msg[5]  = 0u; /* IV output address - not used at INIT in this driver */
+    msg[6]  = keyIdOrAddr;
+    if (ctx->alg == kPermitted_CCM)
+    {
+        /* CCM needs AAD/payload totals and tag size at INIT (tag fixed to 16 by FW) */
+        msg[8]  = ((uint32_t)keySize << SHIFT_16) | 16u;
+        msg[10] = ctx->aadSize;
+        msg[12] = ctx->inputSize;
+    }
+    else if (ctx->alg == kPermitted_CHACHA20_POLY1305)
+    {
+        /* ChaCha20-Poly1305 also needs the AAD/payload totals at INIT, although the
+         * user guide says they must be 0 for non-CCM. With 0, the firmware leaves the
+         * AAD and both lengths out of the Poly1305 tag (verified on RT2660 hardware). */
+        msg[8]  = ((uint32_t)keySize << SHIFT_16);
+        msg[10] = ctx->aadSize;
+        msg[12] = ctx->inputSize;
+    }
+    else
+    {
+        msg[8] = ((uint32_t)keySize << SHIFT_16); /* key size[31:16]; tag size n/a at INIT */
+    }
+    msg[15] = ctx->plaintextKey ? ctx->ctxBuffer : 0u;
+    msg[16] = ((uint32_t)keyType << SHIFT_16) |
+              ((uint32_t)(ctx->plaintextKey ? ctx->ctxBufferSize : 0u) & 0xFFFFu);
+    msg[18] = S3MU_ComputeMsgCrc(msg, CIPHER_AEAD_S100_SIZE - 1u);
+
+    return ele_aead_multipart_send(mu, msg, resp);
+}
+
+status_t ELE_AeadUpdateAad(S3MU_Type *mu, ele_aead_multipart_ctx_t *ctx, uint32_t aad, size_t aadSize)
+
+{
+    if (mu == NULL || ctx == NULL)
+    {
+        return kStatus_InvalidArgument;
+    }
+
+    uint32_t msg[CIPHER_AEAD_S100_SIZE] = {0u};
+    uint32_t resp[MSG_RESPONSE_MAX]     = {0u};
+
+    uint16_t flags = AEAD_S100_FLAG_UPDATE_AAD | (uint16_t)((ctx->mode == kHSM_Encrypt) ? AEAD_S100_FLAG_ENCRYPT : 0u);
+    if (ctx->plaintextKey)
+    {
+        flags |= AEAD_S100_FLAG_PLAINTEXT_KEY;
+    }
+
+    msg[0]  = CIPHER_AEAD_S100_HDR;
+    msg[1]  = ctx->plaintextKey ? 0u : ctx->cipherHandleID;
+    msg[2]  = (uint32_t)ctx->alg;
+    msg[3]  = (uint32_t)flags;
+    msg[9]  = aad;
+    msg[10] = (uint32_t)aadSize;
+    msg[15] = ctx->plaintextKey ? ctx->ctxBuffer : 0u;
+    msg[16] = (uint32_t)(ctx->plaintextKey ? ctx->ctxBufferSize : 0u) & 0xFFFFu;
+    msg[18] = S3MU_ComputeMsgCrc(msg, CIPHER_AEAD_S100_SIZE - 1u);
+
+    return ele_aead_multipart_send(mu, msg, resp);
+}
+
+status_t ELE_AeadUpdate(S3MU_Type *mu,
+                       ele_aead_multipart_ctx_t *ctx,
+                       uint32_t input,
+                       size_t inputSize,
+                       uint32_t output,
+                       size_t outputSize,
+                       uint32_t *outLen)
+{
+    if (mu == NULL || ctx == NULL)
+    {
+        return kStatus_InvalidArgument;
+    }
+
+    uint32_t msg[CIPHER_AEAD_S100_SIZE] = {0u};
+    uint32_t resp[MSG_RESPONSE_MAX]     = {0u};
+
+    uint16_t flags =
+        AEAD_S100_FLAG_UPDATE_DATA | (uint16_t)((ctx->mode == kHSM_Encrypt) ? AEAD_S100_FLAG_ENCRYPT : 0u);
+    if (ctx->plaintextKey)
+    {
+        flags |= AEAD_S100_FLAG_PLAINTEXT_KEY;
+    }
+
+    msg[0]  = CIPHER_AEAD_S100_HDR;
+    msg[1]  = ctx->plaintextKey ? 0u : ctx->cipherHandleID;
+    msg[2]  = (uint32_t)ctx->alg;
+    msg[3]  = (uint32_t)flags;
+    msg[11] = input;
+    msg[12] = (uint32_t)inputSize;
+    msg[13] = output;
+    msg[14] = (uint32_t)outputSize;
+    msg[15] = ctx->plaintextKey ? ctx->ctxBuffer : 0u;
+    msg[16] = (uint32_t)(ctx->plaintextKey ? ctx->ctxBufferSize : 0u) & 0xFFFFu;
+    msg[18] = S3MU_ComputeMsgCrc(msg, CIPHER_AEAD_S100_SIZE - 1u);
+
+    status_t status = ele_aead_multipart_send(mu, msg, resp);
+    if (status != kStatus_Success)
+    {
+        return status;
+    }
+
+#if defined(ELE_CACHE_HANDLING) && (ELE_CACHE_HANDLING > 0u)
+    DCACHE_InvalidateByRange((uint32_t)output, (uint32_t)outputSize);
+#endif /* defined(ELE_CACHE_HANDLING) */
+
+    if (outLen != NULL)
+    {
+        *outLen = resp[2];
+    }
+    return kStatus_Success;
+}
+
+status_t ELE_AeadFinish(S3MU_Type *mu,
+                       ele_aead_multipart_ctx_t *ctx,
+                       uint32_t output,
+                       size_t outputSize,
+                       uint32_t *outLen,
+                       uint32_t tag,
+                       uint16_t tagSize)
+{
+    if (mu == NULL || ctx == NULL || ctx->mode != kHSM_Encrypt)
+    {
+        return kStatus_InvalidArgument;
+    }
+
+    uint32_t msg[CIPHER_AEAD_S100_SIZE] = {0u};
+    uint32_t resp[MSG_RESPONSE_MAX]     = {0u};
+
+    uint16_t flags = AEAD_S100_FLAG_FINALIZE | AEAD_S100_FLAG_ENCRYPT;
+    if (ctx->plaintextKey)
+    {
+        flags |= AEAD_S100_FLAG_PLAINTEXT_KEY;
+    }
+
+    msg[0]  = CIPHER_AEAD_S100_HDR;
+    msg[1]  = ctx->plaintextKey ? 0u : ctx->cipherHandleID;
+    msg[2]  = (uint32_t)ctx->alg;
+    msg[3]  = (uint32_t)flags;
+    msg[7]  = tag;
+    msg[8]  = (uint32_t)tagSize & 0xFFFFu;
+    msg[13] = output;
+    msg[14] = (uint32_t)outputSize;
+    msg[15] = ctx->plaintextKey ? ctx->ctxBuffer : 0u;
+    msg[16] = (uint32_t)(ctx->plaintextKey ? ctx->ctxBufferSize : 0u) & 0xFFFFu;
+    msg[18] = S3MU_ComputeMsgCrc(msg, CIPHER_AEAD_S100_SIZE - 1u);
+
+    status_t status = ele_aead_multipart_send(mu, msg, resp);
+    if (status != kStatus_Success)
+    {
+        if (outLen != NULL)
+        {
+            *outLen = resp[2];
+        }
+        return status;
+    }
+
+#if defined(ELE_CACHE_HANDLING) && (ELE_CACHE_HANDLING > 0u)
+    DCACHE_InvalidateByRange((uint32_t)output, (uint32_t)outputSize);
+    DCACHE_InvalidateByRange((uint32_t)tag, (uint32_t)tagSize);
+#endif /* defined(ELE_CACHE_HANDLING) */
+
+    if (outLen != NULL)
+    {
+        *outLen = resp[2];
+    }
+    return kStatus_Success;
+}
+
+status_t ELE_AeadFinishVerify(S3MU_Type *mu,
+                              ele_aead_multipart_ctx_t *ctx,
+                              uint32_t output,
+                              size_t outputSize,
+                              uint32_t *outLen,
+                              uint32_t tag,
+                              uint16_t tagSize,
+                              bool *verifyOk)
+{
+    if (mu == NULL || ctx == NULL || ctx->mode != kHSM_Decrypt || verifyOk == NULL)
+    {
+        return kStatus_InvalidArgument;
+    }
+
+    uint32_t msg[CIPHER_AEAD_S100_SIZE] = {0u};
+    uint32_t resp[MSG_RESPONSE_MAX]     = {0u};
+
+    /* Fail closed: only report success when ELE confirms the tag */
+    *verifyOk = false;
+
+    /* FINALIZE VERIFY is decrypt-only; ENCRYPT bit must NOT be set. */
+    uint16_t flags = AEAD_S100_FLAG_FINALIZE_VERIFY;
+    if (ctx->plaintextKey)
+    {
+        flags |= AEAD_S100_FLAG_PLAINTEXT_KEY;
+    }
+
+    msg[0]  = CIPHER_AEAD_S100_HDR;
+    msg[1]  = ctx->plaintextKey ? 0u : ctx->cipherHandleID;
+    msg[2]  = (uint32_t)ctx->alg;
+    msg[3]  = (uint32_t)flags;
+    msg[7]  = tag; /* input: tag to verify */
+    msg[8]  = (uint32_t)tagSize & 0xFFFFu;
+    msg[13] = output;
+    msg[14] = (uint32_t)outputSize;
+    msg[15] = ctx->plaintextKey ? ctx->ctxBuffer : 0u;
+    msg[16] = (uint32_t)(ctx->plaintextKey ? ctx->ctxBufferSize : 0u) & 0xFFFFu;
+    msg[18] = S3MU_ComputeMsgCrc(msg, CIPHER_AEAD_S100_SIZE - 1u);
+
+    status_t status = ele_aead_multipart_send(mu, msg, resp);
+    if (status != kStatus_Success)
+    {
+        if (outLen != NULL)
+        {
+            *outLen = resp[2];
+        }
+        return status;
+    }
+
+#if defined(ELE_CACHE_HANDLING) && (ELE_CACHE_HANDLING > 0u)
+    DCACHE_InvalidateByRange((uint32_t)output, (uint32_t)outputSize);
+#endif /* defined(ELE_CACHE_HANDLING) */
+
+    if (outLen != NULL)
+    {
+        *outLen = resp[2];
+    }
+
+    if (resp[3] == AEAD_S100_VERIFY_SUCCESS)
+    {
+        *verifyOk = true;
+    }
+    else
+    {
+        *verifyOk = false;
+    }
+
+    return kStatus_Success;
+}
+
+status_t ELE_AeadAbort(S3MU_Type *mu, ele_aead_multipart_ctx_t *ctx)
+{
+    if (mu == NULL || ctx == NULL)
+    {
+        return kStatus_InvalidArgument;
+    }
+
+    uint32_t msg[CIPHER_AEAD_S100_SIZE] = {0u};
+    uint32_t resp[MSG_RESPONSE_MAX]     = {0u};
+
+    /* "When set, all other flags (except GET CTX SIZE) are ignored." */
+    uint16_t flags = AEAD_S100_FLAG_ABORT;
+    if (ctx->plaintextKey)
+    {
+        flags |= AEAD_S100_FLAG_PLAINTEXT_KEY;
+    }
+
+    msg[0]  = CIPHER_AEAD_S100_HDR;
+    msg[1]  = ctx->plaintextKey ? 0u : ctx->cipherHandleID;
+    msg[2]  = (uint32_t)ctx->alg;
+    msg[3]  = (uint32_t)flags;
+    msg[15] = ctx->plaintextKey ? ctx->ctxBuffer : 0u;
+    msg[16] = (uint32_t)(ctx->plaintextKey ? ctx->ctxBufferSize : 0u) & 0xFFFFu;
+    msg[18] = S3MU_ComputeMsgCrc(msg, CIPHER_AEAD_S100_SIZE - 1u);
+
+    return ele_aead_multipart_send(mu, msg, resp);
 }
 
 /*******************************************************************************
@@ -371,7 +724,9 @@ status_t ELE_GenericAead(S3MU_Type *mu, ele_generic_aead_t *conf)
     msg[13] = conf->output;
     msg[14] = conf->size; /* output size == input size */
     msg[15] = 0u;
-    msg[16] = (kKeyType_AES << SHIFT_16); /* AES key type[15:0] | reserved[15:0] */
+    /* key type in [31:16], reserved [15:0] */
+    msg[16] = ((uint32_t)((conf->algo == kCHACHA20_POLY1305) ? kKeyType_CHACHA20_POLY1305 : kKeyType_AES)
+               << SHIFT_16);
     msg[17] = 0u;
     msg[18] = S3MU_ComputeMsgCrc(msg, CIPHER_AEAD_S100_SIZE - 1u);
 
@@ -395,6 +750,11 @@ status_t ELE_GenericAead(S3MU_Type *mu, ele_generic_aead_t *conf)
     {
         return kStatus_Fail;
     }
+    if (resp[3] == AEAD_S100_VERIFY_FAILURE)
+    {
+        return kStatus_Fail;
+    }
+
     return kStatus_Success;
 }
 

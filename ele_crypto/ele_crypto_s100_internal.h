@@ -99,7 +99,15 @@
 #define AEAD_S100_FLAG_RBG_IV          (0x0002u) /* ELE generates full IV internally (GCM) */
 #define AEAD_S100_FLAG_COUNTER_IV      (0x0004u) /* Caller supplies 4-byte counter seed (GCM) */
 #define AEAD_S100_FLAG_PLAINTEXT_KEY   (0x0008u) /* word 6 = key address, not key ID */
-#define AEAD_S100_FLAG_ONE_SHOT        (0x0010u) /* must always be set */
+#define AEAD_S100_FLAG_ONE_SHOT        (0x0010u) /* one-shot operation (not multipart) */
+#define AEAD_S100_FLAG_INIT            (0x0100u) /* Multipart INIT: init a multipart context */
+#define AEAD_S100_FLAG_UPDATE_AAD      (0x0200u) /* Multipart UPDATE AAD: feed additional authenticated data */
+#define AEAD_S100_FLAG_UPDATE_DATA     (0x0400u) /* Multipart UPDATE DATA: feed plaintext/ciphertext */
+#define AEAD_S100_FLAG_FINALIZE        (0x0800u) /* Multipart FINALIZE: finalize encrypt (tag written out) */
+#define AEAD_S100_FLAG_FINALIZE_VERIFY (0x1000u) /* Multipart FINALIZE VERIFY: finalize decrypt (tag verified internally) */
+#define AEAD_S100_FLAG_ABORT           (0x2000u) /* Multipart ABORT: abort operation and clear context */
+#define AEAD_S100_FLAG_GET_CTX_SIZE    (0x8000u) /* Multipart GET CTX SIZE: context size returned in response word 2 */
+
 
 /* Verify status returned in response word 3 */
 #define AEAD_S100_VERIFY_SUCCESS (0x5A3CC3A5u)
