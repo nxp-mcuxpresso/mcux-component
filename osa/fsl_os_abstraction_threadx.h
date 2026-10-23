@@ -39,9 +39,11 @@
  * @brief To provide unified task priority for upper layer, OSA layer makes conversion.
  */
 
-#define PRIORITY_OSA_TO_RTOS(osa_prio) \
-    ((UINT)(((TX_MAX_PRIORITIES - 1U) * (UINT)(osa_prio)) / (UINT)(OSA_TASK_PRIORITY_MIN - OSA_TASK_PRIORITY_MAX)))
-#define PRIORITY_RTOS_TO_OSA(rtos_prio) \
-    ((osa_task_priority_t)(((UINT)(rtos_prio) * (UINT)(OSA_TASK_PRIORITY_MIN - OSA_TASK_PRIORITY_MAX)) / (TX_MAX_PRIORITIES - 1U)))
+#define PRIORITY_OSA_TO_RTOS(osa_prio)                            \
+    ((UINT)((((UINT)TX_MAX_PRIORITIES - 1U) * (UINT)(osa_prio)) / \
+            (UINT)(OSA_TASK_PRIORITY_MIN - OSA_TASK_PRIORITY_MAX)))
+#define PRIORITY_RTOS_TO_OSA(rtos_prio)                                                                  \
+    ((osa_task_priority_t)(((UINT)(rtos_prio) * (UINT)(OSA_TASK_PRIORITY_MIN - OSA_TASK_PRIORITY_MAX)) / \
+                           ((UINT)TX_MAX_PRIORITIES - 1U)))
 
 #endif /* __FSL_OS_ABSTRACTION_THREADX_H__ */

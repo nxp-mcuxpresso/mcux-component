@@ -174,7 +174,7 @@ void *OSA_MemoryAllocateAlign(uint32_t memLength, uint32_t alignbytes)
     osa_mem_align_cb_t *p_cb = NULL;
     uint32_t alignedsize;
 
-    if ((alignbytes < 1U) || (alignbytes > UINT16_MAX))
+    if ((alignbytes < 1U) || (alignbytes > (uint32_t)UINT16_MAX))
     {
         return NULL;
     }
@@ -443,7 +443,7 @@ osa_status_t OSA_TaskDestroy(osa_task_handle_t taskHandle)
 
     /*Change priority to avoid context switches*/
     oldPriority = uxTaskPriorityGet(xTaskGetCurrentTaskHandle());
-    vTaskPrioritySet(xTaskGetCurrentTaskHandle(), (UBaseType_t)(configMAX_PRIORITIES - 1U));
+    vTaskPrioritySet(xTaskGetCurrentTaskHandle(), ((UBaseType_t)configMAX_PRIORITIES - 1U));
 #if INCLUDE_vTaskDelete /* vTaskDelete() enabled */
     vTaskDelete((task_handler_t)ptask->taskHandle);
     status = KOSA_StatusSuccess;
@@ -1266,7 +1266,7 @@ void OSA_EnableIRQGlobal(void)
 void OSA_DisableIRQGlobal(void)
 {
     /* call core API to disable the global interrupt*/
-    if (0 == s_osaState.disableIRQGlobalNesting)
+    if (0U == s_osaState.disableIRQGlobalNesting)
     {
         s_osaState.interruptRegPrimask = DisableGlobalIRQ();
     }

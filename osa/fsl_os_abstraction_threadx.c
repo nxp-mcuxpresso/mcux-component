@@ -388,17 +388,17 @@ osa_status_t OSA_TaskCreate(osa_task_handle_t taskHandle, const osa_task_def_t *
     osa_thread_task_t *ptask = (osa_thread_task_t *)taskHandle;
 
     if (tx_thread_create(
-            &ptask->taskHandle,                          /* task handle, allocated by application */
-            (char *)thread_def->tname,                   /* thread name */
-            (void (*)(ULONG))thread_def->pthread,        /* entry function */
-            (ULONG)((ULONG *)task_param),                /* entry input */
-            (void *)thread_def->tstack,                  /* stack start */
-            (ULONG)thread_def->stacksize,                /* stack size */
-            PRIORITY_OSA_TO_RTOS(thread_def->tpriority), /* initial priority */
+            &ptask->taskHandle,                               /* task handle, allocated by application */
+            (char *)thread_def->tname,                        /* thread name */
+            (void (*)(ULONG entry_input))thread_def->pthread, /* entry function */
+            (ULONG)((ULONG *)task_param),                     /* entry input */
+            (void *)thread_def->tstack,                       /* stack start */
+            (ULONG)thread_def->stacksize,                     /* stack size */
+            PRIORITY_OSA_TO_RTOS(thread_def->tpriority),      /* initial priority */
             PRIORITY_OSA_TO_RTOS(
                 thread_def->tpriority), /* preempt threshold (same value than the priority means disabled) */
             0U,                         /* time slice */
-            true                        /* auto start */
+            TX_AUTO_START               /* auto start */
             ) == TX_SUCCESS)
     {
         OSA_InterruptDisable();
