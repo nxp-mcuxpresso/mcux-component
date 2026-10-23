@@ -217,18 +217,17 @@ int DbgConsole_Scanf(char *fmt_s, ...)
         if ((result == '\r') || (result == '\n'))
         {
             /* End of Line. */
-            if (i == 0)
-            {
-                temp_buf[i] = '\0';
-                i           = -1;
-            }
-            else
+            if (i != 0)
             {
                 break;
             }
+            /* Empty line, keep waiting for input. */
+            temp_buf[i] = '\0';
         }
-
-        i++;
+        else
+        {
+            i++;
+        }
     }
 
     if (i == (int32_t)IO_MAXLINE)
@@ -584,7 +583,9 @@ static int DbgConsole_PrintfFormattedData(PUTCHAR_FUNC func_ptr, const char *fmt
     int32_t count = 0;
 
     uint32_t field_width;
+#if (PRINTF_ADVANCED_ENABLE || PRINTF_FLOAT_ENABLE)
     uint32_t precision_width;
+#endif
     char *sval;
     int32_t cval;
     bool use_caps;
@@ -697,14 +698,18 @@ static int DbgConsole_PrintfFormattedData(PUTCHAR_FUNC func_ptr, const char *fmt
         if (*++p == '.')
         {
             /* Must get precision field width, if present. */
+#if (PRINTF_ADVANCED_ENABLE || PRINTF_FLOAT_ENABLE)
             precision_width = 0U;
-            done            = false;
+#endif
+            done = false;
             while (!done)
             {
                 c = *++p;
                 if ((c >= '0') && (c <= '9'))
                 {
+#if (PRINTF_ADVANCED_ENABLE || PRINTF_FLOAT_ENABLE)
                     precision_width = (precision_width * 10U) + ((uint32_t)c - (uint32_t)'0');
+#endif
 #if PRINTF_ADVANCED_ENABLE
                     valid_precision_width = true;
 #endif /* PRINTF_ADVANCED_ENABLE */
@@ -1044,11 +1049,9 @@ static int DbgConsole_PrintfFormattedData(PUTCHAR_FUNC func_ptr, const char *fmt
                         case 'p':
                             radix = 16;
                             break;
-                        case 'u':
-                            radix = 10;
-                            break;
                         default:
-                            /* MISRA C-2012 Rule 16.4 */
+                            /* 'u' */
+                            radix = 10;
                             break;
                     }
                     vlen  = DbgConsole_ConvertRadixNumToString(vstr, &uval, 0, (int32_t)radix, use_caps);
