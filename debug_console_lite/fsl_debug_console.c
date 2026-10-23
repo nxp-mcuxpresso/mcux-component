@@ -396,7 +396,8 @@ static int32_t DbgConsole_ConvertRadixNumToString(char *numstr, void *nump, int3
 #endif /* PRINTF_ADVANCED_ENABLE */
             else
             {
-                c = (long long int)((unsigned int)c + (unsigned int)'0');
+                uc = (unsigned long long int)c + (unsigned long long int)'0';
+                c  = (long long int)uc;
             }
             a        = b;
             *nstrp++ = (char)c;
@@ -462,6 +463,7 @@ static int32_t DbgConsole_ConvertFloatRadixNumToString(char *numstr,
     int32_t a;
     int32_t b;
     int32_t c;
+    uint32_t uc;
     uint32_t i;
     double fa;
     double dc;
@@ -511,11 +513,13 @@ static int32_t DbgConsole_ConvertFloatRadixNumToString(char *numstr,
         c  = (int32_t)dc;
         if (c < 0)
         {
-            c = (int32_t)((uint32_t)(int32_t)'0' - (uint32_t)c);
+            uc = (uint32_t)(int32_t)'0' - (uint32_t)c;
+            c  = (int32_t)uc;
         }
         else
         {
-            c = (int32_t)((uint32_t)c + (uint32_t)'0');
+            uc = (uint32_t)c + (uint32_t)'0';
+            c  = (int32_t)uc;
         }
         fa       = fb;
         *nstrp++ = (char)c;
@@ -537,11 +541,13 @@ static int32_t DbgConsole_ConvertFloatRadixNumToString(char *numstr,
             c = (int32_t)a - ((int32_t)b * (int32_t)radix);
             if (c < 0)
             {
-                c = (int32_t)((uint32_t)(int32_t)'0' - (uint32_t)c);
+                uc = (uint32_t)(int32_t)'0' - (uint32_t)c;
+                c  = (int32_t)uc;
             }
             else
             {
-                c = (int32_t)((uint32_t)c + (uint32_t)'0');
+                uc = (uint32_t)c + (uint32_t)'0';
+                c  = (int32_t)uc;
             }
             a        = b;
             *nstrp++ = (char)c;
