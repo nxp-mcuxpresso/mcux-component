@@ -1387,7 +1387,7 @@ void *MEM_CallocAlt(size_t len, size_t val)
 {
     size_t blk_size;
 
-    if (len > (size_t)(UINT16_MAX / val))
+    if (len > ((size_t)UINT16_MAX / val))
     {
         return NULL;
     }
