@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 NXP
+ * Copyright 2025-2026 NXP
  *
  * SPDX-License-Identifier: BSD-3-Clause
  */
@@ -194,6 +194,7 @@ status_t DC_FB_DCIF_SetLayerConfig(const dc_fb_t *dc, uint8_t layer, dc_fb_info_
 
     dcif_layer_config_t layerConfig = {0};
     dcif_layer_format_t pixelFormat;
+    const dc_fb_dcif_config_t *dcConfig = (const dc_fb_dcif_config_t *)(dc->config);
     dc_fb_dcif_handle_t *dcHandle = (dc_fb_dcif_handle_t *)(dc->prvData);
     DCIF_Type *dcif = dcHandle->dcif;
     status_t status;
@@ -202,17 +203,6 @@ status_t DC_FB_DCIF_SetLayerConfig(const dc_fb_t *dc, uint8_t layer, dc_fb_info_
     if (kStatus_Success != status)
     {
         return status;
-    }
-
-    dcHandle->layers[layer].fbInfo = *fbInfo;
-
-    if (VIDEO_IsYUV(fbInfo->pixelFormat))
-    {
-        DCIF_SetCscMode(dcif, 0U, kDCIF_CscYCbCr2RGB);
-    }
-    else if (layer < DCIF_CSC_COUNT)
-    {
-        DCIF_SetCscMode(dcif, layer, kDCIF_CscDisable);
     }
 
     layerConfig.enable           = false;
@@ -225,10 +215,27 @@ status_t DC_FB_DCIF_SetLayerConfig(const dc_fb_t *dc, uint8_t layer, dc_fb_info_
     layerConfig.panic.enable     = false;
     layerConfig.globalAlpha      = 0xFFU;
     layerConfig.alphaBlendMode   = kDCIF_AlphaBlendEmbedded;
+    layerConfig.transactionSize  = dcConfig->transactionSize;
+    layerConfig.payloadSize      = dcConfig->payloadSize;
+
+    status = DCIF_SetLayerConfig(dcif, layer, &layerConfig);
+    if (kStatus_Success != status)
+    {
+        return status;
+    }
 
     DCIF_SetLayerStride(dcif, layer, fbInfo->strideBytes);
 
-    DCIF_SetLayerConfig(dcif, layer, &layerConfig);
+    if (VIDEO_IsYUV(fbInfo->pixelFormat))
+    {
+        DCIF_SetCscMode(dcif, 0U, kDCIF_CscYCbCr2RGB);
+    }
+    else if (layer < DCIF_CSC_COUNT)
+    {
+        DCIF_SetCscMode(dcif, layer, kDCIF_CscDisable);
+    }
+
+    dcHandle->layers[layer].fbInfo = *fbInfo;
 
     return kStatus_Success;
 }

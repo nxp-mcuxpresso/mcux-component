@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 NXP
+ * Copyright 2025-2026 NXP
  *
  * SPDX-License-Identifier: BSD-3-Clause
  */
@@ -12,6 +12,9 @@
 
 /*
  * Change log:
+ *
+ *   1.1.0
+ *     - Add configurable AXI read transaction and payload sizes.
  *
  *   1.0.0
  *     - Initial version
@@ -69,6 +72,10 @@ typedef struct _dc_fb_dcif_config
     uint32_t polarityFlags; /*!< Control flags, OR'ed value of @ref _dcif_polarity_flags. */
     uint8_t domain;         /*!< Domain used for interrupt. */
     dcif_dpi_output_format_t output;         /*!< DPI output format. */
+    dcif_layer_transaction_size_t transactionSize; /*!< AXI read transaction size (T_SIZE) for each layer.
+                                                       Zero selects 64 bytes. */
+    dcif_layer_payload_size_t payloadSize; /*!< AXI read payload size (P_SIZE) for each layer, at least
+                                               transactionSize. Zero selects 64 bytes. */
 } dc_fb_dcif_config_t;
 
 extern const dc_fb_ops_t g_dcFbOpsDcif;

@@ -193,7 +193,15 @@ status_t DBI_DCIF_SetPixelFormat(dbi_iface_t *dbiIface, video_pixel_format_t for
         .panic.enable   = false,
         .globalAlpha    = 0xFFU,
         .alphaBlendMode = kDCIF_AlphaBlendOverride,
+        .transactionSize = prvData->transactionSize,
+        .payloadSize     = prvData->payloadSize,
     };
+
+    status = DCIF_SetLayerConfig(dcif, 0U, &layerConfig);
+    if (kStatus_Success != status)
+    {
+        return status;
+    }
 
     prvData->isYuv420_2p = (format == kVIDEO_PixelFormatNV12);
 
@@ -208,9 +216,6 @@ status_t DBI_DCIF_SetPixelFormat(dbi_iface_t *dbiIface, video_pixel_format_t for
 
     /* Enable DCIF. todo*/
     DCIF_EnableOutput(dcif, true);
-
-    /* Configure layer */
-    DCIF_SetLayerConfig(dcif, 0U, &layerConfig);
 
     /* Set byte per pixel for stride calculation later. */
     if (prvData->isYuv420_2p)

@@ -1,5 +1,5 @@
 /*
- * Copyright 2025 NXP
+ * Copyright 2025-2026 NXP
  *
  * SPDX-License-Identifier: BSD-3-Clause
  */
@@ -12,6 +12,9 @@
 
 /*
  * Change log:
+ *
+ *   1.1.0
+ *     - Add configurable AXI read transaction and payload sizes.
  *
  *   1.0.0
  *     - Initial version
@@ -38,6 +41,10 @@ typedef struct _dbi_dcif_prv_data
     uint16_t width;       /*!< Width of the area to send. */
     uint8_t bytePerPixel; /*!< Used to calculate stride when not using 2-D memory write. */
     bool isYuv420_2p;     /*!< True for YUV420 2-plane (NV12/NV21): program UV plane and use hardware CSC. */
+    dcif_layer_transaction_size_t transactionSize; /*!< AXI read transaction size (T_SIZE).
+                                                       Set before DBI_DCIF_InitController; zero selects 64 bytes. */
+    dcif_layer_payload_size_t payloadSize; /*!< AXI read payload size (P_SIZE), at least transactionSize.
+                                               Set before DBI_DCIF_InitController; zero selects 64 bytes. */
 } dbi_dcif_prv_data_t;
 
 /*******************************************************************************
