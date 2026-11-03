@@ -582,6 +582,11 @@ RAMFUNC static int32_t mflash_drv_init_internal(XSPI_Type *base)
     }
 
 done:
+    /*
+     * Do an L1 Cache Invalidate to avoid coherence problem
+     */
+    SCB_InvalidateICache();
+
     if (primask == 0U)
     {
         __asm("cpsie i");
