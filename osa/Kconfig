@@ -1,4 +1,4 @@
-# Copyright 2024-2025 NXP
+# Copyright 2024-2026 NXP
 # SPDX-License-Identifier: BSD-3-Clause
 
 config MCUX_COMPONENT_component.osa_template_config
@@ -28,7 +28,11 @@ config MCUX_COMPONENT_component.osa
                 depends on MCUX_COMPONENT_middleware.freertos-kernel
             config MCUX_COMPONENT_component.osa_threadx
                 bool "threadx"
-                depends on MCUX_COMPONENT_middleware.wireless.ble_controller_threadx || MCUX_COMPONENT_middleware.threadx
+                help
+                    Select the ThreadX OSA implementation. It can be selected even if the
+                    NXP ThreadX integration (middleware.threadx) is disabled, in which case
+                    the ThreadX kernel (tx_api.h, library) must be provided externally by
+                    the application (include path and kernel sources/library).
             config MCUX_COMPONENT_component.osa_zephyr
                 bool "zephyr"
                 depends on MCUX_COMPONENT_middleware.zephyr
