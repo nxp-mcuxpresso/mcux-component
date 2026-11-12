@@ -50,6 +50,17 @@ __ECC_FCT_PLACEMENT static void flash_cache_disable1(void);
 #define FLASH_CACHE_DISABLE() flash_cache_disable()
 #endif
 
+/* Flash ECC fault detection control is available either through SMSCM or through SYSCON FMC0_CTRL.
+ * Devices providing neither (e.g. MCXW25) cannot mask the bus fault raised on non correctable ECC
+ * errors, so the ECC fault detection APIs report an error and the ECC checked read falls back to a
+ * plain read.
+ */
+#if defined(SMSCM) || defined(SYSCON_FMC0_CTRL_RO_MASK)
+#define FLASH_ECC_FAULT_CTRL_SUPPORTED 1
+#else
+#define FLASH_ECC_FAULT_CTRL_SUPPORTED 0
+#endif
+
 /*!*********************************************************************************
 *************************************************************************************
 * Private type definitions
@@ -324,6 +335,7 @@ __ECC_FCT_PLACEMENT static void flash_cache_disable1(void)
 }
 #endif
 
+#if (FLASH_ECC_FAULT_CTRL_SUPPORTED == 1)
 __ECC_FCT_PLACEMENT static int flash_bus_fault_ecc_non_correctable_err_on_data_fetch(bool enableNdisable)
 {
     int st = -1;
@@ -365,7 +377,7 @@ __ECC_FCT_PLACEMENT static int flash_bus_fault_ecc_non_correctable_err_on_data_f
 #endif
     return st;
 }
-
+#endif /* FLASH_ECC_FAULT_CTRL_SUPPORTED */
 
 /*!
  * \brief  Activate or deactivate ECC fault detection without bus faulting
@@ -381,13 +393,14 @@ __ECC_FCT_PLACEMENT static int flash_bus_fault_ecc_non_correctable_err_on_data_f
 __ECC_FCT_PLACEMENT int FLASH_ActivateEccFaultDetection(FMU_Type *base, uint32_t *sav_cfg)
 {
     int st;
+#if (FLASH_ECC_FAULT_CTRL_SUPPORTED == 1)
     uint32_t fcncf_val;
 #if defined SMSCM
     *sav_cfg = SMSCM->OCMDR0;
 #else
     *sav_cfg = SYSCON->FMC0_CTRL;
 #endif
-    st       = flash_bus_fault_ecc_non_correctable_err_on_data_fetch(false);
+    st = flash_bus_fault_ecc_non_correctable_err_on_data_fetch(false);
     if (0 == st)
     {
         fcncf_val = base->FCNFG;
@@ -398,6 +411,12 @@ __ECC_FCT_PLACEMENT int FLASH_ActivateEccFaultDetection(FMU_Type *base, uint32_t
         __ISB();
         __DSB();
     }
+#else
+    /* No flash ECC fault detection control on this device */
+    (void)base;
+    *sav_cfg = 0U;
+    st       = -1;
+#endif
     return st;
 }
 
@@ -415,7 +434,7 @@ __ECC_FCT_PLACEMENT int FLASH_DeactivateEccFaultDetection(FMU_Type *base, uint32
     __ISB();
     __DSB();
 #else
-    st = -1;
+    st       = -1;
 #endif
 
     return st;
@@ -443,6 +462,10 @@ hal_flash_status_t HAL_FlashReadCheckEccFaults(uint32_t src, uint32_t size, uint
 {
     hal_flash_status_t st = kStatus_HAL_Flash_Success;
 
+#if (FLASH_ECC_FAULT_CTRL_SUPPORTED == 0)
+    /* No flash ECC fault detection control on this device: plain read */
+    (void)memcpy(pData, (uint8_t *)src, size);
+#else
     uint32_t sav_cfg;
     uint8_t *addr       = (uint8_t *)src;
     uint8_t *end_addr   = addr + size;
@@ -466,6 +489,7 @@ hal_flash_status_t HAL_FlashReadCheckEccFaults(uint32_t src, uint32_t size, uint
         (void)FLASH_DeactivateEccFaultDetection(FMU0, sav_cfg);
     }
     EnableGlobalIRQ(regPrimask);
+#endif /* FLASH_ECC_FAULT_CTRL_SUPPORTED */
     return st;
 }
 
