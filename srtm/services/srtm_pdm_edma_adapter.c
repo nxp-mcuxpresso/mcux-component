@@ -26,7 +26,7 @@
  * Definitions
  ******************************************************************************/
 
-#define SRTM_EDMA_MAX_TRANSFER_SIZE 0xFFFFU
+#define SRTM_EDMA_MAX_TRANSFER_SIZE 0x40000U
 
 typedef enum _srtm_pdm_edma_suspend_state
 {
