@@ -236,6 +236,17 @@ _Case3:
         BX       LR                              // Return 0
         _PLACE_LITS
 
+#else  // defined (RTT_USE_ASM) && (RTT_USE_ASM == 1)
+        // RTT_USE_ASM is 0 on cores where this assembly implementation is not
+        // applicable. Without at least one symbol, some assemblers treat this
+        // file as an empty module and skip object generation, which later makes
+        // the linker fail when this source is still part of the component list.
+        _PUB_SYM SEGGER_RTT_ASM_Dummy
+#if (_CC_TYPE == _CCIAR)
+SEGGER_RTT_ASM_Dummy EQU 0
+#else
+        .set SEGGER_RTT_ASM_Dummy, 0
+#endif
 #endif  // defined (RTT_USE_ASM) && (RTT_USE_ASM == 1)
         _END
 
