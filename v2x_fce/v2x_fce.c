@@ -52,7 +52,7 @@
 #define V2X_FCE_MSG_MAX_WORDS (40u)
 
 /* Buffers referenced by the DMA engine must be 64-bit aligned. */
-#define V2X_FCE_ADDR_ALIGNED(p) ((((uint32_t)(uint8_t *)(p)) & 0x7u) == 0u)
+#define V2X_FCE_ADDR_ALIGNED(p) ((((uintptr_t)(p)) & 0x7u) == 0u)
 
 /*
  * Completion status word the FCE writes back. This is the only DMA buffer the
@@ -300,10 +300,14 @@ static status_t V2X_FCE_AesGcm(v2x_fce_handle_t *handle,
         if (!V2X_FCE_ADDR_ALIGNED(op->input) || !V2X_FCE_ADDR_ALIGNED(op->output) ||
             !V2X_FCE_ADDR_ALIGNED(op->tag))
         {
+            V2X_FCE_TRACE("[FCE] GCM slot %u: input=%p output=%p tag=%p must be 8-byte aligned.\r\n",
+                          (unsigned)s, (const void *)op->input, (void *)op->output, (void *)op->tag);
             return kStatus_InvalidArgument;
         }
         if ((op->aad != NULL) && !V2X_FCE_ADDR_ALIGNED(op->aad))
         {
+            V2X_FCE_TRACE("[FCE] GCM slot %u: aad=%p must be 8-byte aligned.\r\n",
+                          (unsigned)s, (const void *)op->aad);
             return kStatus_InvalidArgument;
         }
         /* AAD is MANDATORY (see the FCE prefetcher note): NULL/empty AAD makes
@@ -440,6 +444,8 @@ static status_t V2X_FCE_AesCbc(v2x_fce_handle_t *handle,
         }
         if (!V2X_FCE_ADDR_ALIGNED(op->input) || !V2X_FCE_ADDR_ALIGNED(op->output))
         {
+            V2X_FCE_TRACE("[FCE] CBC slot %u: input=%p output=%p must be 8-byte aligned.\r\n",
+                          (unsigned)s, (const void *)op->input, (void *)op->output);
             return kStatus_InvalidArgument;
         }
     }
@@ -564,6 +570,8 @@ static status_t V2X_FCE_Authenticate(v2x_fce_handle_t *handle,
         }
         if (!V2X_FCE_ADDR_ALIGNED(op->input) || !V2X_FCE_ADDR_ALIGNED(op->digest))
         {
+            V2X_FCE_TRACE("[FCE] AUTH slot %u: input=%p digest=%p must be 8-byte aligned.\r\n",
+                          (unsigned)s, (const void *)op->input, (void *)op->digest);
             return kStatus_InvalidArgument;
         }
     }
@@ -1123,4 +1131,3 @@ status_t V2X_FCE_SetWaitMode(v2x_fce_handle_t *handle, bool useInterrupt, int32_
     }
     return kStatus_Success;
 }
-

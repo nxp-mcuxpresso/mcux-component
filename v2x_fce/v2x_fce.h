@@ -36,6 +36,16 @@
 /*!
  * @addtogroup v2x_fce
  * @{
+ *
+ * @par DMA buffer alignment
+ * AES-GCM input, output, AAD and tag buffers, AES-CBC input and output buffers,
+ * and HASH/HMAC input and digest buffers must be 8-byte aligned. Every operation
+ * in a batch is checked before any request is submitted to the MU. An unaligned
+ * DMA buffer returns kStatus_InvalidArgument; V2X_FCE_DEBUG enables a diagnostic
+ * identifying the operation slot and buffer addresses.
+ *
+ * Plain keys, IVs and GetInfo output are copied by the CPU and do not require
+ * 8-byte alignment.
  */
 
 /*******************************************************************************
@@ -63,7 +73,7 @@ typedef struct _v2x_fce_handle
 
 /*! @brief Parameters for a single AES-GCM authenticated operation.
  *
- * Buffers referenced by the DMA engine should be 64-bit aligned. For encrypt,
+ * Buffers referenced by the DMA engine must be 8-byte aligned. For encrypt,
  * @c output receives the ciphertext and @c tag receives the authentication tag.
  * For decrypt, @c input is the ciphertext, @c tag is the tag to verify, and
  * @c output receives the recovered plaintext.
@@ -84,7 +94,7 @@ typedef struct _v2x_fce_gcm_op
 
 /*! @brief Parameters for a single AES-CBC encrypt/decrypt operation.
  *
- * Buffers referenced by the DMA engine should be 64-bit aligned. The payload
+ * Buffers referenced by the DMA engine must be 8-byte aligned. The payload
  * length must be a multiple of the AES block size (16 bytes). @c iv carries the
  * 16-byte initialization vector.
  */
@@ -108,7 +118,7 @@ typedef enum _v2x_fce_sha_algo
 
 /*! @brief Parameters for a single HMAC generate/verify operation.
  *
- * Buffers referenced by the DMA engine should be 64-bit aligned. For HMAC
+ * Buffers referenced by the DMA engine must be 8-byte aligned. For HMAC
  * generate, @c digest receives the computed MAC. For HMAC verify, @c digest
  * carries the expected MAC to check; the call fails if it does not match.
  */
@@ -124,7 +134,7 @@ typedef struct _v2x_fce_hmac_op
 
 /*! @brief Parameters for a single HASH generate operation (keyless).
  *
- * Buffers referenced by the DMA engine should be 64-bit aligned.
+ * Buffers referenced by the DMA engine must be 8-byte aligned.
  */
 typedef struct _v2x_fce_hash_op
 {
@@ -219,14 +229,6 @@ status_t V2X_FCE_AesGcmEncrypt(v2x_fce_handle_t *handle, const v2x_fce_gcm_op_t 
 status_t V2X_FCE_AesGcmDecrypt(v2x_fce_handle_t *handle, const v2x_fce_gcm_op_t *ops, uint32_t count);
 
 /*!
- * @brief Query V2X/FCE firmware/engine information (FCE_GET_INFO, 0x18).
- *
- * @param handle Service handle.
- * @param buffer 64-bit aligned buffer that receives the info structure.
- * @param size   Size of buffer in bytes.
- * @return kStatus_Success on success, kStatus_Fail otherwise.
- */
-/*!
  * @brief HMAC generate (FCE_PUSH_REQUEST HMAC generate).
  *
  * Computes the HMAC of @c op->input using the key previously loaded into
@@ -287,6 +289,15 @@ status_t V2X_FCE_AesCbcEncrypt(v2x_fce_handle_t *handle, const v2x_fce_cbc_op_t 
  */
 status_t V2X_FCE_AesCbcDecrypt(v2x_fce_handle_t *handle, const v2x_fce_cbc_op_t *ops, uint32_t count);
 
+/*!
+ * @brief Query V2X/FCE firmware/engine information (FCE_GET_INFO, 0x18).
+ *
+ * @param handle Service handle.
+ * @param buffer Buffer that receives the info structure; no DMA alignment required.
+ * @param size   Size of buffer in bytes (at least 8).
+ * @return kStatus_Success on success, kStatus_InvalidArgument for invalid arguments,
+ *         or kStatus_Fail if the command fails.
+ */
 status_t V2X_FCE_GetInfo(v2x_fce_handle_t *handle, uint8_t *buffer, uint32_t size);
 
 #if defined(__cplusplus)
