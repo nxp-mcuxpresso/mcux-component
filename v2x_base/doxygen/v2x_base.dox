@@ -1,0 +1,39 @@
+/*!
+@defgroup v2x_base V2X Base
+@details The EdgeLock V2X base service driver.
+
+This component provides RNG initialization, V2X firmware power-state control,
+firmware-version queries and debug-dump retrieval through the V2X base-service
+message unit. Enable component.v2x_base and include v2x_base.h.
+The driver version is FSL_V2X_BASE_DRIVER_VERSION; see @ref driver_log for
+the version history. Version 1.0.0 is the first explicitly versioned release
+of this previously unversioned component.
+
+@section v2x_base_rng RNG readiness
+
+V2X_Base_StartRng() distinguishes command acceptance from initialization
+completion. The second response word contains command status; the third word
+contains the primary and secondary TRNG initialization-in-progress flags.
+A successful command status alone does not mean the RNG is ready.
+
+The function returns kStatus_Busy while either TRNG is initializing,
+kStatus_Success when initialization is complete, and kStatus_Fail for a failed
+command or truncated response. Callers must bound the number of retries and
+delay between busy responses rather than spin indefinitely. The SDK examples
+use up to 1000 attempts with a 1 ms delay between busy responses.
+
+The API 2.0 FCE key-management protocol requires the RNG to be ready before
+loading AES or HMAC keys. Firmware authentication does not start the RNG.
+Call this base service on its own MU, not the separate FCE MU, and check the
+result before proceeding. See @ref v2x_fce for logical key slots, token
+ownership and service cleanup.
+
+@section v2x_base_services Other base services
+
+V2X_Base_GetFwVersion() reports the running firmware version and commit ID.
+V2X_Base_SetPowerState() requests a firmware power-state change.
+V2X_Base_DebugDump() copies the firmware debug response to a caller-provided
+buffer. These APIs do not replace the platform boot and firmware
+authentication flow. Callers supply the correct base-service MU and check
+the status returned by every operation.
+*/

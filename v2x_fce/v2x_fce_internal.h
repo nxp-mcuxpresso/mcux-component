@@ -55,6 +55,7 @@
 #define V2X_FCE_CMD_SERVICE_CLOSE       (0x11u)
 #define V2X_FCE_CMD_GET_INFO            (0x18u)
 #define V2X_FCE_CMD_LOAD_AES_PLAIN_KEY  (0x41u)
+#define V2X_FCE_CMD_UNLOAD_KEY          (0x42u)
 #define V2X_FCE_CMD_LOAD_HMAC_PLAIN_KEY (0x45u)
 #define V2X_FCE_CMD_PUSH_REQUEST        (0xB0u) /* AES-GCM authenticate request */
 
@@ -173,42 +174,54 @@
 #define V2X_FCE_SERVICE_OPEN_SIZE   (0x1u)  /* Table 5:  header only            */
 #define V2X_FCE_SERVICE_CLOSE_SIZE  (0x1u)  /* Table 7:  header only            */
 #define V2X_FCE_GET_INFO_SIZE       (0x1u)  /* Table 9:  header only            */
+/*
+ * Plain-key load W1 contains AES key bytes or the HMAC SHA selector.
+ * The firmware returns
+ * its allocated physical slot in W2 and its token in W3. Key data and CRC
+ * positions are unchanged; CRC includes the final transmitted header tag.
+ * UNLOAD_KEY uses two words, W1 = physical slot | (key type << 8), where
+ * AES is type 0 and HMAC is type 1, without a CRC.
+ */
 #define V2X_FCE_LOAD_AES_KEY_SIZE   (0xBu)  /* Table 13: hdr + fields + 8 key + CRC = 11 */
 #define V2X_FCE_LOAD_HMAC_KEY_SIZE  (0x23u) /* Table 15: hdr + fields + 32 key + CRC = 35 */
 #define V2X_FCE_PUSH_REQUEST_SIZE   (0x1u)  /* Table 18: header only            */
 
 /*
 
- * AES-GCM Oneshot request descriptor word count (Table 27). This descriptor is
+ * AES-GCM Oneshot request descriptor word count (Table 27).
+ * The key token is W13, making its descriptor 14 words. This descriptor is
  * written into the SHE0 MU slot buffer and then triggered with PUSH_REQUEST;
- * it is not an S3MU command message. 13 words:
+ * it is not an S3MU command message. 14 words:
  *   W0 Header, W1 Status address, W2 [IVbytes|KeySlot|TAGbytes|Flags],
  *   W3 TAG address, W4 Payload byte length, W5 Input address,
  *   W6 Output address, W7-10 IV, W11 AAD byte length, W12 AAD address.
  */
-#define V2X_FCE_GCM_DESC_WORDS (0xDu)
+#define V2X_FCE_GCM_DESC_WORDS (0xEu)
 
 /*
  * AES-CBC Oneshot request descriptor word count (FCE User Guide Table 25:
- * 0xB = 11 words). Written into an FCE MU slot buffer and triggered with
- * PUSH_REQUEST. 11 words:
+ * 0xC = 12 words). Written into an FCE MU slot buffer and triggered with
+ * PUSH_REQUEST. 12 words:
  *   W0 Header, W1 Status Address,
  *   W2 [Key Slot(23-16) | Flags(7-0)],
  *   W3 Digest Address (reused field, unused for CBC),
  *   W4 Payload Byte Length, W5 Input Address, W6 Output Address,
  *   W7-10 IV (16 bytes, inline little endian).
+ * W11 Key token.
  */
-#define V2X_FCE_CBC_DESC_WORDS (0xBu)
+#define V2X_FCE_CBC_DESC_WORDS (0xCu)
 
 /*
- * HASH / HMAC authenticate request descriptor word count (PRIME_AUTH_SZ = 0x18
- * bytes = 6 words). This descriptor is written into an FCE MU slot buffer and
- * then triggered with PUSH_REQUEST; it is not an S3MU command message. 6 words:
+ * HASH / HMAC authenticate request descriptor word counts. The descriptor is
+ * written into an FCE MU slot buffer and then triggered with PUSH_REQUEST;
+ * it is not an S3MU command message. Common six words:
  *   W0 Header, W1 Status address,
  *   W2 [KeySlot(31-16) | SHA algo(5-4) | Flags(1-0)] (HASH: KeySlot unused),
  *   W3 Digest address, W4 Payload byte length, W5 Input address.
+ * HMAC appends its key token as W6. Keyless HASH remains six words.
  */
-#define V2X_FCE_AUTH_DESC_WORDS (0x6u)
+#define V2X_FCE_HASH_DESC_WORDS (0x6u)
+#define V2X_FCE_HMAC_DESC_WORDS (0x7u)
 
 /*
  * GET_REQUEST_STATUS is a 2-word S3MU command (Table 20). Response word 2

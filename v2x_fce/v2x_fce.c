@@ -47,7 +47,7 @@
  ******************************************************************************/
 
 /* Maximum number of 32-bit words in a request or response buffer handled here.
- * The largest S3MU message built below is LOAD_HMAC_PLAIN_KEY (0x25 words).
+ * The largest S3MU message built below is LOAD_HMAC_PLAIN_KEY (35 words).
  * Round up to a comfortable fixed buffer for both requests and responses. */
 #define V2X_FCE_MSG_MAX_WORDS (40u)
 
@@ -293,6 +293,11 @@ static status_t V2X_FCE_AesGcm(v2x_fce_handle_t *handle,
         {
             return kStatus_InvalidArgument;
         }
+        if (!handle->aesKeys[op->keySlot].loaded)
+        {
+            V2X_FCE_TRACE("[FCE] GCM logical key slot %u is not loaded.\r\n", (unsigned)op->keySlot);
+            return kStatus_InvalidArgument;
+        }
         if (op->inputSize > V2X_FCE_GCM_MAX_PAYLOAD)
         {
             return kStatus_InvalidArgument;
@@ -338,7 +343,7 @@ static status_t V2X_FCE_AesGcm(v2x_fce_handle_t *handle,
                                        V2X_FCE_GCM_DESC_WORDS, V2X_FCE_MSG_VERSION);
         desc[1] = V2X_FCE_STATUS_DMA_ADDR();
         desc[2] = (((uint32_t)op->ivSize & 0xFFu) << 24) |
-                  (((uint32_t)op->keySlot & 0xFFu) << 16) |
+                  ((uint32_t)handle->aesKeys[op->keySlot].slot << 16) |
                   (((uint32_t)op->tagSize & 0xFFu) << 8) |
                   ((V2X_FCE_REQ_FLAG_SIGNAL | V2X_FCE_REQ_FLAG_AUTO_POP) & 0xFFu);
         desc[3] = V2X_FCE_DMA_ADDR(op->tag);
@@ -351,6 +356,7 @@ static status_t V2X_FCE_AesGcm(v2x_fce_handle_t *handle,
         }
         desc[11] = op->aadSize;
         desc[12] = V2X_FCE_DMA_ADDR(op->aad);
+        desc[13] = handle->aesKeys[op->keySlot].token;
         for (i = 0u; i < V2X_FCE_GCM_DESC_WORDS; i++)
         {
             slot[i] = desc[i];
@@ -442,6 +448,11 @@ static status_t V2X_FCE_AesCbc(v2x_fce_handle_t *handle,
         {
             return kStatus_InvalidArgument;
         }
+        if (!handle->aesKeys[op->keySlot].loaded)
+        {
+            V2X_FCE_TRACE("[FCE] CBC logical key slot %u is not loaded.\r\n", (unsigned)op->keySlot);
+            return kStatus_InvalidArgument;
+        }
         if (!V2X_FCE_ADDR_ALIGNED(op->input) || !V2X_FCE_ADDR_ALIGNED(op->output))
         {
             V2X_FCE_TRACE("[FCE] CBC slot %u: input=%p output=%p must be 8-byte aligned.\r\n",
@@ -464,7 +475,7 @@ static status_t V2X_FCE_AesCbc(v2x_fce_handle_t *handle,
         desc[0] = V2X_FCE_BUILD_HEADER((uint8_t)(V2X_FCE_MSG_TAG_CMD_BASE + 1u), requestId,
                                        V2X_FCE_CBC_DESC_WORDS, V2X_FCE_MSG_VERSION);
         desc[1] = V2X_FCE_STATUS_DMA_ADDR();
-        desc[2] = (((uint32_t)op->keySlot & 0xFFu) << 16) |
+        desc[2] = ((uint32_t)handle->aesKeys[op->keySlot].slot << 16) |
                   ((V2X_FCE_REQ_FLAG_SIGNAL | V2X_FCE_REQ_FLAG_AUTO_POP) & 0xFFu);
         desc[3] = V2X_FCE_STATUS_DMA_ADDR();
         desc[4] = op->inputSize;
@@ -474,6 +485,7 @@ static status_t V2X_FCE_AesCbc(v2x_fce_handle_t *handle,
         {
             desc[7u + (i / 4u)] |= ((uint32_t)op->iv[i]) << (8u * (i % 4u));
         }
+        desc[11] = handle->aesKeys[op->keySlot].token;
         for (i = 0u; i < V2X_FCE_CBC_DESC_WORDS; i++)
         {
             slot[i] = desc[i];
@@ -548,7 +560,8 @@ static status_t V2X_FCE_Authenticate(v2x_fce_handle_t *handle,
                                      const v2x_fce_auth_op_t *ops,
                                      uint32_t count)
 {
-    uint32_t desc[V2X_FCE_AUTH_DESC_WORDS];
+    uint32_t desc[V2X_FCE_HMAC_DESC_WORDS];
+    uint32_t descWords;
     uint32_t s, i;
     uint8_t  bitmap = 0u;
     bool     isHash = (requestId == V2X_FCE_REQ_HASH);
@@ -557,6 +570,7 @@ static status_t V2X_FCE_Authenticate(v2x_fce_handle_t *handle,
     {
         return kStatus_InvalidArgument;
     }
+    descWords = isHash ? V2X_FCE_HASH_DESC_WORDS : V2X_FCE_HMAC_DESC_WORDS;
     for (s = 0u; s < count; s++)
     {
         const v2x_fce_auth_op_t *op = &ops[s];
@@ -566,6 +580,11 @@ static status_t V2X_FCE_Authenticate(v2x_fce_handle_t *handle,
         }
         if (!isHash && (op->keySlot >= V2X_FCE_HMAC_KEY_SLOTS))
         {
+            return kStatus_InvalidArgument;
+        }
+        if (!isHash && !handle->hmacKeys[op->keySlot].loaded)
+        {
+            V2X_FCE_TRACE("[FCE] HMAC logical key slot %u is not loaded.\r\n", (unsigned)op->keySlot);
             return kStatus_InvalidArgument;
         }
         if (!V2X_FCE_ADDR_ALIGNED(op->input) || !V2X_FCE_ADDR_ALIGNED(op->digest))
@@ -583,23 +602,27 @@ static status_t V2X_FCE_Authenticate(v2x_fce_handle_t *handle,
         const v2x_fce_auth_op_t *op = &ops[s];
         volatile uint32_t *slot     = (volatile uint32_t *)V2X_FCE_SLOT_BASE(handle->mu, s);
 
-        for (i = 0u; i < V2X_FCE_AUTH_DESC_WORDS; i++)
+        for (i = 0u; i < descWords; i++)
         {
             desc[i] = 0u;
         }
         desc[0] = V2X_FCE_BUILD_HEADER((uint8_t)(V2X_FCE_MSG_TAG_CMD_BASE + 1u), requestId,
-                                       V2X_FCE_AUTH_DESC_WORDS, V2X_FCE_MSG_VERSION);
+                                       descWords, V2X_FCE_MSG_VERSION);
         desc[1] = V2X_FCE_STATUS_DMA_ADDR();
         desc[2] = (((uint32_t)op->shaAlgo & 0xFu) << 4) |
                   ((V2X_FCE_REQ_FLAG_SIGNAL | V2X_FCE_REQ_FLAG_AUTO_POP) & 0xFu);
         if (!isHash)
         {
-            desc[2] |= ((uint32_t)op->keySlot << V2X_FCE_KEY_SLOT_SHIFT);
+            desc[2] |= ((uint32_t)handle->hmacKeys[op->keySlot].slot << V2X_FCE_KEY_SLOT_SHIFT);
         }
         desc[3] = V2X_FCE_DMA_ADDR(op->digest);
         desc[4] = op->inputSize;
         desc[5] = V2X_FCE_DMA_ADDR(op->input);
-        for (i = 0u; i < V2X_FCE_AUTH_DESC_WORDS; i++)
+        if (!isHash)
+        {
+            desc[6] = handle->hmacKeys[op->keySlot].token;
+        }
+        for (i = 0u; i < descWords; i++)
         {
             slot[i] = desc[i];
         }
@@ -755,12 +778,7 @@ status_t V2X_FCE_GetInfo(v2x_fce_handle_t *handle, uint8_t *buffer, uint32_t siz
 
 
 
-/* ------------------------------------------------------------------
- * Recovered transport + service-management functions (unchanged from the
- * pre-multislot driver): MU transceive, service Ping/Open/Close, and plain
- * AES/HMAC key load. Kept verbatim; the multi-slot refactor above only
- * touched the crypto request builders.
- * ------------------------------------------------------------------ */
+/* MU transport, service management, and plain-key handling. */
 /*******************************************************************************
  * Prototypes
  ******************************************************************************/
@@ -812,6 +830,12 @@ static status_t V2X_FCE_Transceive(MU_Type *mu,
     uint8_t  expRespTag  = (uint8_t)(txTag + V2X_FCE_TAG_RESP_OFFSET);
     uint32_t i;
 
+    if ((msgWords == 0u) || (msgWords > V2X_FCE_MSG_MAX_WORDS))
+    {
+        V2X_FCE_TRACE("[FCE] invalid request size: %u.\r\n", (unsigned)msgWords);
+        return kStatus_InvalidArgument;
+    }
+
     /* Copy the caller request and stamp the command-based Tag into
      * header bits 31-24. */
     for (i = 0u; (i < msgWords) && (i < V2X_FCE_MSG_MAX_WORDS); i++)
@@ -819,6 +843,10 @@ static status_t V2X_FCE_Transceive(MU_Type *mu,
         txMsg[i] = msg[i];
     }
     txMsg[0] = (txMsg[0] & 0x00FFFFFFu) | ((uint32_t)txTag << 24);
+    if ((command == V2X_FCE_CMD_LOAD_AES_PLAIN_KEY) || (command == V2X_FCE_CMD_LOAD_HMAC_PLAIN_KEY))
+    {
+        txMsg[msgWords - 1u] = V2X_FCE_CrcCompute(txMsg, msgWords);
+    }
 
 #if V2X_FCE_DEBUG
     {
@@ -880,9 +908,10 @@ static status_t V2X_FCE_Transceive(MU_Type *mu,
     }
     resp[0]   = MU_ReceiveMsg(mu, 0u);
     respWords = (resp[0] >> 8) & 0xFFu;
-    if ((respWords == 0u) || (respWords > V2X_FCE_MSG_MAX_WORDS))
+    if ((respWords < 2u) || (respWords > V2X_FCE_MSG_MAX_WORDS))
     {
-        respWords = V2X_FCE_MSG_MAX_WORDS;
+        V2X_FCE_TRACE("[FCE] invalid response size: %u.\r\n", (unsigned)respWords);
+        return kStatus_Fail;
     }
     for (i = 1u; i < respWords; i++)
     {
@@ -928,7 +957,69 @@ static status_t V2X_FCE_Transceive(MU_Type *mu,
                       (unsigned)((resp[1] >> 16) & 0xFFFFu));
         return kStatus_Fail;
     }
+    if ((command == V2X_FCE_CMD_GET_INFO) && (respWords < 4u))
+    {
+        V2X_FCE_TRACE("[FCE] truncated GetInfo response.\r\n");
+        return kStatus_Fail;
+    }
 
+    return kStatus_Success;
+}
+
+static status_t V2X_FCE_UnloadKey(v2x_fce_handle_t *handle, v2x_fce_key_ref_t *key, bool isHmac)
+{
+    uint32_t msg[2];
+    uint32_t resp[V2X_FCE_MSG_MAX_WORDS];
+    status_t status;
+
+    if (!key->loaded)
+    {
+        return kStatus_Success;
+    }
+    msg[0] = V2X_FCE_CMD_HEADER(V2X_FCE_CMD_UNLOAD_KEY, 2u);
+    msg[1] = (uint32_t)key->slot | ((uint32_t)isHmac << 8);
+    status = V2X_FCE_Transceive(handle->mu, msg, 2u, resp, V2X_FCE_CMD_UNLOAD_KEY);
+    if (status == kStatus_Success)
+    {
+        memset(key, 0, sizeof(*key));
+    }
+    return status;
+}
+
+static status_t V2X_FCE_LoadKey(v2x_fce_handle_t *handle, uint8_t keySlot, bool isHmac,
+                               uint32_t parameter, const uint8_t *key, uint32_t keySize)
+{
+    uint32_t msg[V2X_FCE_LOAD_HMAC_KEY_SIZE] = {0};
+    uint32_t resp[V2X_FCE_MSG_MAX_WORDS];
+    uint32_t words = isHmac ? V2X_FCE_LOAD_HMAC_KEY_SIZE : V2X_FCE_LOAD_AES_KEY_SIZE;
+    uint8_t command = isHmac ? V2X_FCE_CMD_LOAD_HMAC_PLAIN_KEY : V2X_FCE_CMD_LOAD_AES_PLAIN_KEY;
+    v2x_fce_key_ref_t *ref = isHmac ? &handle->hmacKeys[keySlot] : &handle->aesKeys[keySlot];
+    status_t status;
+
+    status = V2X_FCE_UnloadKey(handle, ref, isHmac);
+    if (status != kStatus_Success)
+    {
+        return status;
+    }
+    msg[0] = V2X_FCE_CMD_HEADER(command, words);
+    msg[1] = parameter;
+    for (uint32_t i = 0u; i < keySize; i++)
+    {
+        msg[2u + i / 4u] |= (uint32_t)key[i] << (8u * (i % 4u));
+    }
+    status = V2X_FCE_Transceive(handle->mu, msg, words, resp, command);
+    if (status != kStatus_Success)
+    {
+        return status;
+    }
+    if ((((resp[0] >> 8) & 0xffu) != 4u) || (resp[2] > UINT8_MAX))
+    {
+        V2X_FCE_TRACE("[FCE] invalid API 2.0 key-reference response.\r\n");
+        return kStatus_Fail;
+    }
+    ref->slot   = (uint8_t)resp[2];
+    ref->token  = resp[3];
+    ref->loaded = true;
     return kStatus_Success;
 }
 
@@ -967,9 +1058,9 @@ status_t V2X_FCE_Open(MU_Type *mu, v2x_fce_handle_t *handle)
     status = V2X_FCE_Transceive(mu, msg, V2X_FCE_SERVICE_OPEN_SIZE, resp, V2X_FCE_CMD_SERVICE_OPEN);
     if (status == kStatus_Success)
     {
+        memset(handle, 0, sizeof(*handle));
         handle->mu = mu;
-        /* Service handle is returned in response word 2 (Table 6). */
-        handle->serviceId = resp[2];
+        handle->serviceId = (((resp[0] >> 8) & 0xffu) >= 3u) ? resp[2] : 0u;
     }
 
     return status;
@@ -979,24 +1070,43 @@ status_t V2X_FCE_Close(v2x_fce_handle_t *handle)
 {
     uint32_t msg[V2X_FCE_SERVICE_CLOSE_SIZE];
     uint32_t resp[V2X_FCE_MSG_MAX_WORDS];
+    status_t status;
 
     if ((handle == NULL) || (handle->mu == NULL))
     {
         return kStatus_InvalidArgument;
     }
 
+    for (uint32_t i = 0u; i < V2X_FCE_AES_KEY_SLOTS; i++)
+    {
+        status = V2X_FCE_UnloadKey(handle, &handle->aesKeys[i], false);
+        if (status != kStatus_Success)
+        {
+            return status;
+        }
+    }
+    for (uint32_t i = 0u; i < V2X_FCE_HMAC_KEY_SLOTS; i++)
+    {
+        status = V2X_FCE_UnloadKey(handle, &handle->hmacKeys[i], true);
+        if (status != kStatus_Success)
+        {
+            return status;
+        }
+    }
+
     /* Table 7: header only. */
     msg[0] = V2X_FCE_CMD_HEADER(V2X_FCE_CMD_SERVICE_CLOSE, V2X_FCE_SERVICE_CLOSE_SIZE);
 
-    return V2X_FCE_Transceive(handle->mu, msg, V2X_FCE_SERVICE_CLOSE_SIZE, resp, V2X_FCE_CMD_SERVICE_CLOSE);
+    status = V2X_FCE_Transceive(handle->mu, msg, V2X_FCE_SERVICE_CLOSE_SIZE, resp, V2X_FCE_CMD_SERVICE_CLOSE);
+    if (status == kStatus_Success)
+    {
+        memset(handle, 0, sizeof(*handle));
+    }
+    return status;
 }
 
 status_t V2X_FCE_LoadAesPlainKey(v2x_fce_handle_t *handle, uint8_t keySlot, const uint8_t *key, uint32_t keySize)
 {
-    uint32_t msg[V2X_FCE_LOAD_AES_KEY_SIZE];
-    uint32_t resp[V2X_FCE_MSG_MAX_WORDS];
-    uint32_t i;
-
     if ((handle == NULL) || (handle->mu == NULL) || (key == NULL))
     {
         return kStatus_InvalidArgument;
@@ -1010,40 +1120,11 @@ status_t V2X_FCE_LoadAesPlainKey(v2x_fce_handle_t *handle, uint8_t keySlot, cons
         return kStatus_InvalidArgument;
     }
 
-    /*
-     * Table 13: the plain key is inlined into the message, not passed by
-     * address.
-     *   W0    Header
-     *   W1    [RFU(31-16) | Key Byte Size(15-8) | Slot to update(7-0)]
-     *   W2-9  Key Word 0-7 (up to 32 bytes, little endian)
-     *   W10   CRC
-     */
-    for (i = 0u; i < V2X_FCE_LOAD_AES_KEY_SIZE; i++)
-    {
-        msg[i] = 0u;
-    }
-
-    msg[0] = V2X_FCE_CMD_HEADER(V2X_FCE_CMD_LOAD_AES_PLAIN_KEY, V2X_FCE_LOAD_AES_KEY_SIZE);
-    msg[1] = ((keySize & 0xFFu) << 8) | ((uint32_t)keySlot & 0xFFu);
-
-    /* Inline the key bytes into words 2..9 (little endian). */
-    for (i = 0u; i < keySize; i++)
-    {
-        msg[2u + (i / 4u)] |= ((uint32_t)key[i]) << (8u * (i % 4u));
-    }
-
-    /* W10 CRC: XOR of W0..W9 (firmware validates this field). */
-    msg[V2X_FCE_LOAD_AES_KEY_SIZE - 1u] = V2X_FCE_CrcCompute(msg, V2X_FCE_LOAD_AES_KEY_SIZE);
-
-    return V2X_FCE_Transceive(handle->mu, msg, V2X_FCE_LOAD_AES_KEY_SIZE, resp, V2X_FCE_CMD_LOAD_AES_PLAIN_KEY);
+    return V2X_FCE_LoadKey(handle, keySlot, false, keySize, key, keySize);
 }
 
 status_t V2X_FCE_LoadHmacPlainKey(v2x_fce_handle_t *handle, uint8_t keySlot, v2x_fce_sha_algo_t shaAlgo, const uint8_t *key, uint32_t keySize)
 {
-    uint32_t msg[V2X_FCE_LOAD_HMAC_KEY_SIZE];
-    uint32_t resp[V2X_FCE_MSG_MAX_WORDS];
-    uint32_t i;
-
     if ((handle == NULL) || (handle->mu == NULL) || (key == NULL))
     {
         return kStatus_InvalidArgument;
@@ -1057,34 +1138,11 @@ status_t V2X_FCE_LoadHmacPlainKey(v2x_fce_handle_t *handle, uint8_t keySlot, v2x
     {
         return kStatus_InvalidArgument;
     }
-
-    /*
-     * Table 15:
-     *   W0     Header
-     *   W1     [RFU(31-16) | SHA algo(15-8) | Slot to update(7-0)]
-     *   W2-33  Key Word 0-31 (up to 128 bytes, little endian)
-     *   W34    CRC
-     */
-    for (i = 0u; i < V2X_FCE_LOAD_HMAC_KEY_SIZE; i++)
+    if ((shaAlgo < kV2X_FCE_Sha256) || (shaAlgo > kV2X_FCE_Sha512))
     {
-        msg[i] = 0u;
+        return kStatus_InvalidArgument;
     }
-
-    msg[0] = V2X_FCE_CMD_HEADER(V2X_FCE_CMD_LOAD_HMAC_PLAIN_KEY, V2X_FCE_LOAD_HMAC_KEY_SIZE);
-    /* [RFU(31-16) | SHA algo(15-8) | Slot(7-0)]: the FCE binds the loaded
-     * HMAC key to this SHA algorithm, matching the reference
-     * prime_load_hmac_key (data[0] = (sha_algo << 8) | key_slot). */
-    msg[1] = (((uint32_t)shaAlgo & 0xFFu) << 8) | ((uint32_t)keySlot & 0xFFu);
-
-    for (i = 0u; i < keySize; i++)
-    {
-        msg[2u + (i / 4u)] |= ((uint32_t)key[i]) << (8u * (i % 4u));
-    }
-
-    /* W34 CRC: XOR of W0..W33 (firmware validates this field). */
-    msg[V2X_FCE_LOAD_HMAC_KEY_SIZE - 1u] = V2X_FCE_CrcCompute(msg, V2X_FCE_LOAD_HMAC_KEY_SIZE);
-
-    return V2X_FCE_Transceive(handle->mu, msg, V2X_FCE_LOAD_HMAC_KEY_SIZE, resp, V2X_FCE_CMD_LOAD_HMAC_PLAIN_KEY);
+    return V2X_FCE_LoadKey(handle, keySlot, true, (uint32_t)shaAlgo, key, keySize);
 }
 
 /*!

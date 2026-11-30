@@ -1,0 +1,26 @@
+/*!
+@page driver_log Driver Change Log
+
+@section v2x_fce The EdgeLock V2X/FCE SW
+  The current V2X/FCE version is 1.5.0.
+
+  - 1.5.0 Use the latest FCE API 2.0 AES/HMAC key-management protocol (MCUX-92961)
+          Require API 2.0 firmware; remove API-major selection and legacy API 1.0 encoding
+          Map caller-selected logical key slots to firmware-allocated slots and tokens
+          Include key tokens in fixed 14-word GCM, 12-word CBC and 7-word HMAC descriptors
+          Keep keyless HASH descriptors at six words
+          Compute plain-key load CRC after stamping the final command header tag
+          Unload owned keys before replacement and service closure, preserving retryable cleanup state
+          Validate key references and response lengths before using returned data
+          Document RNG readiness, DMA alignment and migration requirements
+
+  - 1.4.0 Extend FCE service support for the crypto benchmark examples
+          Document and diagnose the existing 8-byte DMA alignment requirements (MCUX-92887)
+
+  - 1.3.0 Add AES-CBC encryption and decryption
+
+  - 1.2.0 Add HMAC and HASH operations
+
+  - 1.1.0 Initial version of the V2X/FCE AES-GCM service component
+
+*/

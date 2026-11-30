@@ -46,19 +46,36 @@
  *
  * Plain keys, IVs and GetInfo output are copied by the CPU and do not require
  * 8-byte alignment.
+ *
+ * @par Firmware requirement
+ * This driver uses the latest FCE API 2.0 key-management protocol and does not
+ * support the legacy API 1.0 protocol or select behavior by API major version.
+ * Before loading a key, start the V2X RNG with V2X_Base_StartRng()
+ * using the V2X base-service MU and retry kStatus_Busy with a bounded wait
+ * until initialization completes. Authenticating the firmware does not start
+ * the RNG required by token-based key management. The FCE driver only owns
+ * the separate FCE MU; RNG initialization is the caller's responsibility.
  */
 
 /*******************************************************************************
  * Definitions
  ******************************************************************************/
 
-/*! @brief v2x_fce driver version 1.4.0. */
-#define FSL_V2X_FCE_DRIVER_VERSION (MAKE_VERSION(1, 4, 0))
+/*! @brief v2x_fce driver version 1.5.0. */
+#define FSL_V2X_FCE_DRIVER_VERSION (MAKE_VERSION(1, 5, 0))
 
-/*! @brief Number of AES plain-key slots exposed by the FCE (0..7). */
+/*! @brief Number of logical AES plain-key slots managed by the driver (0..7). */
 #define V2X_FCE_AES_KEY_SLOTS  (8u)
-/*! @brief Number of HMAC plain-key slots exposed by the FCE (0..7). */
+/*! @brief Number of logical HMAC plain-key slots managed by the driver (0..7). */
 #define V2X_FCE_HMAC_KEY_SLOTS (8u)
+
+/*! @brief Driver-managed reference to an API 2.0 firmware key. */
+typedef struct _v2x_fce_key_ref
+{
+    uint32_t token;
+    uint8_t slot;
+    bool loaded;
+} v2x_fce_key_ref_t;
 
 /*! @brief Handle for an open V2X/FCE service.
  *
@@ -69,6 +86,8 @@ typedef struct _v2x_fce_handle
 {
     MU_Type *mu;        /*!< V2X/FCE MU register base used by this service. */
     uint32_t serviceId; /*!< Service handle returned by FCE_SERVICE_OPEN. */
+    v2x_fce_key_ref_t aesKeys[V2X_FCE_AES_KEY_SLOTS]; /*!< API 2.0 AES logical-slot references. */
+    v2x_fce_key_ref_t hmacKeys[V2X_FCE_HMAC_KEY_SLOTS]; /*!< API 2.0 HMAC logical-slot references. */
 } v2x_fce_handle_t;
 
 /*! @brief Parameters for a single AES-GCM authenticated operation.
@@ -167,6 +186,9 @@ status_t V2X_FCE_Ping(MU_Type *mu);
 /*!
  * @brief Open the V2X/FCE service on the given MU (FCE_SERVICE_OPEN, 0x10).
  *
+ * Uses firmware-allocated key slots and tokens managed by this handle.
+ * Requires API 2.0 firmware; no API-version query or protocol selection is done.
+ *
  * @param mu     V2X/FCE MU register base.
  * @param handle On success, receives the initialized service handle.
  * @return kStatus_Success on success, kStatus_Fail otherwise.
@@ -175,6 +197,10 @@ status_t V2X_FCE_Open(MU_Type *mu, v2x_fce_handle_t *handle);
 
 /*!
  * @brief Close a previously opened V2X/FCE service (FCE_SERVICE_CLOSE, 0x11).
+ *
+ * Unloads API 2.0 keys owned by this handle before closing, because firmware
+ * retains keys across service closure. A failed unload leaves the handle open
+ * so cleanup can be retried. Successfully closing invalidates the handle.
  *
  * @param handle Service handle returned by V2X_FCE_Open.
  * @return kStatus_Success on success, kStatus_Fail otherwise.
@@ -185,7 +211,9 @@ status_t V2X_FCE_Close(v2x_fce_handle_t *handle);
  * @brief Load a plain AES key into an AES key slot (FCE_LOAD_AES_PLAIN_KEY, 0x41).
  *
  * @param handle  Service handle.
- * @param keySlot Destination AES key slot (0..V2X_FCE_AES_KEY_SLOTS-1).
+ * @param keySlot Logical AES key slot (0..V2X_FCE_AES_KEY_SLOTS-1), which
+ *                maps to a firmware-allocated slot/token owned by this handle.
+ *                Reloading releases the previous key before loading its replacement.
  * @param key     Plain key bytes.
  * @param keySize Key length in bytes (16, 24 or 32).
  * @return kStatus_Success on success, kStatus_Fail otherwise.
@@ -196,7 +224,9 @@ status_t V2X_FCE_LoadAesPlainKey(v2x_fce_handle_t *handle, uint8_t keySlot, cons
  * @brief Load a plain HMAC key into an HMAC key slot (FCE_LOAD_HMAC_PLAIN_KEY, 0x45).
  *
  * @param handle  Service handle.
- * @param keySlot Destination HMAC key slot (0..V2X_FCE_HMAC_KEY_SLOTS-1).
+ * @param keySlot Logical HMAC key slot (0..V2X_FCE_HMAC_KEY_SLOTS-1), which
+ *                maps to a firmware-allocated slot/token owned by this handle.
+ *                Reloading releases the previous key before loading its replacement.
  * @param shaAlgo SHA algorithm the key is bound to (must match the MAC op).
  * @param key     Plain key bytes.
  * @param keySize Key length in bytes.

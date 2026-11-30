@@ -1,0 +1,68 @@
+/*!
+@defgroup v2x_fce V2X/FCE
+@details The EdgeLock V2X Fast Crypto Engine service driver.
+
+This component provides AES-GCM, AES-CBC, HMAC and HASH operations over the
+dedicated FCE message unit. It is separate from the ELE Crypto component and
+the V2X base service. Enable component.v2x_fce and include v2x_fce.h.
+The driver version is FSL_V2X_FCE_DRIVER_VERSION; see @ref driver_log for
+the version history.
+
+@section v2x_fce_firmware Firmware requirement and migration
+
+Version 1.5.0 uses the latest FCE API 2.0 key-management protocol, as provided
+by V2X firmware 1.0.8. Legacy API 1.0 key management is not supported.
+V2X_FCE_Open() does not query or select an API major version.
+V2X_FCE_GetInfo() remains available for informational queries.
+Applications must provide compatible firmware through their platform boot flow.
+
+Public function signatures and caller-selected slot numbers 0 through 7 remain
+unchanged, but AES and HMAC slot numbers are now logical references owned by
+the service handle, not physical firmware slots. The handle layout has changed:
+rebuild applications with the updated header and do not construct, copy or
+modify key-reference fields directly. Initialize a handle with V2X_FCE_Open()
+and load a key before submitting a keyed operation.
+
+@section v2x_fce_rng RNG initialization
+
+Before loading any AES or HMAC key, initialize the V2X RNG through
+V2X_Base_StartRng() on the separate V2X base-service MU. A successful firmware
+authentication or accepted RNG-start command does not establish RNG readiness.
+Retry kStatus_Busy with a bounded delay until kStatus_Success; stop and report
+other errors. The SDK examples use up to 1000 attempts with a 1 ms delay
+between busy responses.
+
+The FCE driver owns only its FCE MU and does not initialize the RNG implicitly.
+Applications using V2X_Base_StartRng() must also enable component.v2x_base and
+include v2x_base.h. See @ref v2x_base for the base-service contract.
+
+@section v2x_fce_keys Key references and cleanup
+
+The firmware allocates the physical key slot and returns a token when a plain
+AES or HMAC key is loaded. The driver retains both behind the logical slot
+and includes them in every keyed descriptor. GCM, CBC and HMAC descriptors
+contain 14, 12 and 7 words respectively; keyless HASH remains six words.
+
+Reloading a logical slot first unloads its previous firmware key. If unloading
+fails, the previous reference is retained for retry. If unloading succeeds but
+the replacement load fails, the logical slot is empty.
+
+V2X_FCE_Close() unloads all keys owned by the handle before closing the service,
+because firmware retains keys across service closure. A failed unload leaves
+the handle open for retry, retaining references to keys not yet unloaded.
+Keys already unloaded are not restored. A successful close invalidates the
+handle. Keep the handle alive until cleanup succeeds; do not treat service
+closure alone as firmware key release.
+
+@section v2x_fce_dma DMA buffers
+
+AES-GCM input, output, AAD and tag buffers, AES-CBC input and output buffers,
+and HMAC/HASH input and digest buffers must be 8-byte aligned. Use SDK_ALIGN()
+for statically allocated DMA buffers. Every operation in a batch is validated
+before a request is submitted; misalignment returns kStatus_InvalidArgument.
+V2X_FCE_DEBUG enables diagnostics identifying the rejected slot and addresses.
+
+Plain keys, IVs and V2X_FCE_GetInfo() output are copied by the CPU and do not
+require 8-byte alignment. The current GCM implementation requires nonempty AAD.
+Other size and buffer requirements remain documented in v2x_fce.h.
+*/

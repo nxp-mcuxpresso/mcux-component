@@ -29,6 +29,9 @@
  * Definitions
  ******************************************************************************/
 
+/*! @brief v2x_base driver version 1.0.0. */
+#define FSL_V2X_BASE_DRIVER_VERSION (MAKE_VERSION(1, 0, 0))
+
 /*! @brief V2X firmware version fields (from get_fw_version). */
 typedef struct _v2x_fw_version
 {
@@ -61,7 +64,8 @@ extern "C" {
  *
  * Sends the V2X_START_RNG_REQ (0x0E) command. If the firmware reports that
  * TRNG initialization is still in progress, kStatus_Busy is returned so the
- * caller can retry.
+ * caller can retry with a bounded wait between attempts. Readiness is reported
+ * separately from command acceptance in the third response word.
  *
  * @param mu V2X message unit base.
  * @retval kStatus_Success TRNG started (or already running).

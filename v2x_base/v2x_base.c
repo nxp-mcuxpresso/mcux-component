@@ -117,15 +117,19 @@ status_t V2X_Base_StartRng(MU_Type *mu)
         return status;
     }
 
+    if (((resp[0] >> 8u) & 0xFFu) < V2X_BASE_START_RNG_RSP_WORDS)
+    {
+        return kStatus_Fail;
+    }
+
     if (V2X_BASE_RESP_STATUS(resp[1]) != V2X_BASE_STATUS_SUCCESS)
     {
-        /* Non-success: if the P-TRNG (bit 0) or S-TRNG (bit 1) initialization
-         * is still in progress the caller may retry. */
-        if ((resp[1] & (V2X_BASE_PTRNG_IN_PROGRESS | V2X_BASE_STRNG_IN_PROGRESS)) != 0u)
-        {
-            return kStatus_Busy;
-        }
         return kStatus_Fail;
+    }
+
+    if ((resp[2] & (V2X_BASE_PTRNG_IN_PROGRESS | V2X_BASE_STRNG_IN_PROGRESS)) != 0u)
+    {
+        return kStatus_Busy;
     }
 
     return kStatus_Success;

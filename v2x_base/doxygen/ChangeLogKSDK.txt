@@ -1,0 +1,16 @@
+/*!
+@page driver_log Driver Change Log
+
+@section v2x_base The EdgeLock V2X Base SW
+  The current V2X Base version is 1.0.0.
+
+  - 1.0.0 Introduce explicit driver version metadata and component documentation
+          Fix RNG readiness parsing to use the third response word, separately from command acceptance (MCUX-92961)
+          Return kStatus_Busy while either TRNG reports initialization in progress
+          Reject truncated RNG responses and failed command status
+          Document bounded retries and the RNG prerequisite for FCE key loading
+
+  The previously unversioned driver already provided RNG start, power-state
+  control, firmware-version queries and debug-dump retrieval.
+
+*/
