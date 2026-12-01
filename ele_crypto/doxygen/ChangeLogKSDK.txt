@@ -2,8 +2,10 @@
 @page driver_log Driver Change Log
 
 @section ele_crypto The EdgeLock Enclave Crypto SW
-  The current ELE Crypto  version is 2.12.0.
- 
+  The current ELE Crypto version is 2.12.1.
+
+  - 2.12.1 Update S100 hash context sizes to align with latest firmware
+
   - 2.12.0 Add AEAD multipart for ELE S100
 
   - 2.11.0 Add ELE_GetFwVersionAndCommitSHA1 to expose commit SHA from GET FW VERSION response

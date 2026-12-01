@@ -113,11 +113,11 @@
 #define HASH_CTX_SIZE_RESP_MASK (0xffffu) /* Context size is low 16 bits of response word 3 */
 
 #if defined(FSL_FEATURE_ELE_IS_S100) && (FSL_FEATURE_ELE_IS_S100 > 0)
-#define HASH_CTX_SIZE_SHA224 (1696u)
-#define HASH_CTX_SIZE_SHA256 (1696u)
-#define HASH_CTX_SIZE_SHA384 (1696u)
-#define HASH_CTX_SIZE_SHA512 (1696u)
-#define HASH_CTX_SIZE_SM3256 (1696u)
+#define HASH_CTX_SIZE_SHA224 (696u)
+#define HASH_CTX_SIZE_SHA256 (696u)
+#define HASH_CTX_SIZE_SHA384 (696u)
+#define HASH_CTX_SIZE_SHA512 (696u)
+#define HASH_CTX_SIZE_SM3256 (696u)
 #else
 #define HASH_CTX_SIZE_SHA224 (112u)
 #define HASH_CTX_SIZE_SHA256 (112u)

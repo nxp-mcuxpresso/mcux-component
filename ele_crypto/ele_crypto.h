@@ -19,13 +19,16 @@
  *******************************************************************************/
 /*! @name Version */
 /*! @{ */
-/*! @brief Defines ELE Crypto version 2.12.0.
+/*! @brief Defines ELE Crypto version 2.12.1.
  *
  * Change log:
  *
+ * - Version 2.12.1
+ *   - Update S100 hash context sizes to align with latest firmware.
+ *
  * - Version 2.12.0
  *   - Add AEAD multipart for ELE S100
- * 
+ *
  * - Version 2.11.1
  *   - Fix ELE_Ecdh() for ELE S100 (i.MX RT2660): adopt Key agreement (0x4D)
  *     indirect argument-structure protocol (Table 247-250); S400 (RT1180)
@@ -97,7 +100,7 @@
  * - Version 2.0.0
  *   - initial version
  */
-#define FSL_ELE_CRYPTO_VERSION (MAKE_VERSION(2, 12, 0))
+#define FSL_ELE_CRYPTO_VERSION (MAKE_VERSION(2, 12, 1))
 /*! @} */
 
 enum
