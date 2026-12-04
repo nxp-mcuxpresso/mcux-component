@@ -291,6 +291,9 @@ static void DBI_DCIF_WriteMemoryInternal(
     /* Disable interrupts. */
     DCIF_DisableInterrupts(dcif, prvData->domain, kDCIF_InterruptDbiCommandDone);
 
+    /* DCIF_SetOutputConfig disables output; restore it before transfer. */
+    DCIF_EnableOutput(dcif, true);
+
     /* Send command, write memory start or continue. */
     DCIF_DbiWriteCommand(dcif, cmd);
 
